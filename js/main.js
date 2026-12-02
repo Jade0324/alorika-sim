@@ -1,0 +1,413 @@
+/**
+ * main.js — entry point.
+ * Scene, renderer, lighting, first-person controller, input, start screen,
+ * fast travel and the render loop. Wires every module together through a
+ * shared `ctx` object and a tiny event bus.
+ */
+import * as THREE from 'three';
+import { buildWorld, ZONES, zoneAt } from './rooms.js';
+import { AudioEngine } from './audio.js';
+import { Interactions, Workbench } from './interactions.js';
+import { TicketManager } from './tickets.js';
+import { PhoneUI, Hud } from './phoneUI.js';
+
+const NAME_KEY = 'alorika_sim_player';
+
+class EventBus {
+  constructor() {
+    this.handlers = new Map();
+  }
+
+  on(event, fn) {
+    if (!this.handlers.has(event)) this.handlers.set(event, []);
+    this.handlers.get(event).push(fn);
+  }
+
+  emit(event, data) {
+    for (const fn of this.handlers.get(event) || []) fn(data);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* First-person controller                                             */
+/* ------------------------------------------------------------------ */
+
+class PlayerController {
+  constructor(ctx) {
+    this.ctx = ctx;
+    const s = ZONES.hub.spawn;
+    this.pos = new THREE.Vector3(s.x, 0, s.z);
+    this.vel = new THREE.Vector2();
+    this.yaw = s.yaw;
+    this.pitch = -0.06;
+    this.radius = 0.3;
+    this.eyeHeight = 1.65;
+    this.enabled = false;
+    this.keys = new Set();
+    this.bobPhase = 0;
+    this.bob = 0;
+    this.stepAccum = 0;
+    this.zone = 'hub';
+    this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  }
+
+  getEyePosition(out) {
+    return out.set(this.pos.x, this.eyeHeight + this.bob, this.pos.z);
+  }
+
+  getQuaternion(out) {
+    this.euler.set(this.pitch, this.yaw, 0, 'YXZ');
+    return out.setFromEuler(this.euler);
+  }
+
+  applyToCamera(camera) {
+    this.getEyePosition(camera.position);
+    this.getQuaternion(camera.quaternion);
+  }
+
+  look(dx, dy) {
+    this.yaw -= dx * 0.0032;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0032, -1.3, 1.3);
+  }
+
+  teleport(zoneKey) {
+    const s = ZONES[zoneKey].spawn;
+    this.pos.set(s.x, 0, s.z);
+    this.vel.set(0, 0);
+    this.yaw = s.yaw;
+    this.pitch = -0.06;
+    this.keys.clear();
+    this.checkZone();
+  }
+
+  checkZone() {
+    const z = zoneAt(this.pos.x, this.pos.z);
+    if (z !== this.zone) {
+      this.zone = z;
+      this.ctx.bus.emit('zone:changed', z);
+    }
+  }
+
+  update(dt) {
+    const k = this.keys;
+    let ix = 0;
+    let iz = 0;
+    if (this.enabled) {
+      if (k.has('KeyW') || k.has('ArrowUp')) iz -= 1;
+      if (k.has('KeyS') || k.has('ArrowDown')) iz += 1;
+      if (k.has('KeyA') || k.has('ArrowLeft')) ix -= 1;
+      if (k.has('KeyD') || k.has('ArrowRight')) ix += 1;
+      if (k.has('KeyQ')) this.yaw += dt * 1.9;
+      if (k.has('KeyE')) this.yaw -= dt * 1.9;
+    }
+    const len = Math.hypot(ix, iz) || 1;
+    ix /= len;
+    iz /= len;
+    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? 5.2 : 3.2;
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    // forward = (-sin, -cos), right = (cos, -sin)
+    const tx = (ix * cos + iz * sin) * speed;
+    const tz = (-ix * sin + iz * cos) * speed;
+    const accel = 1 - Math.exp(-dt * 12);
+    this.vel.x += (tx - this.vel.x) * accel;
+    this.vel.y += (tz - this.vel.y) * accel;
+
+    this.pos.x += this.vel.x * dt;
+    this.collide();
+    this.pos.z += this.vel.y * dt;
+    this.collide();
+
+    const moving = this.vel.length();
+    if (moving > 0.4) {
+      this.bobPhase += dt * moving * 2.6;
+      this.bob = Math.sin(this.bobPhase) * 0.035;
+      this.stepAccum += dt * moving;
+      if (this.stepAccum > 1.6) {
+        this.stepAccum = 0;
+        this.ctx.audio.step();
+      }
+    } else {
+      this.bob *= 1 - Math.min(1, dt * 8);
+    }
+    this.checkZone();
+  }
+
+  collide() {
+    const r = this.radius;
+    for (let iter = 0; iter < 2; iter++) {
+      for (const c of this.ctx.world.colliders) {
+        const cx = THREE.MathUtils.clamp(this.pos.x, c.minX, c.maxX);
+        const cz = THREE.MathUtils.clamp(this.pos.z, c.minZ, c.maxZ);
+        const dx = this.pos.x - cx;
+        const dz = this.pos.z - cz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= r * r) continue;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2);
+          this.pos.x += (dx / d) * (r - d);
+          this.pos.z += (dz / d) * (r - d);
+        } else {
+          // centre is inside the box: push out along the shallowest axis
+          const pushes = [
+            [c.minX - r - this.pos.x, 0],
+            [c.maxX + r - this.pos.x, 0],
+            [0, c.minZ - r - this.pos.z],
+            [0, c.maxZ + r - this.pos.z]
+          ].sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+          this.pos.x += pushes[0][0];
+          this.pos.z += pushes[0][1];
+        }
+      }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                                */
+/* ------------------------------------------------------------------ */
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1220);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.02, 80);
+
+// Lighting: one hemisphere + one directional light, no shadow maps.
+const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x6d6458, 2.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.6);
+sun.position.set(6, 12, 8);
+scene.add(sun);
+
+const ctx = {
+  canvas,
+  renderer,
+  scene,
+  camera,
+  bus: new EventBus(),
+  audio: new AudioEngine(),
+  state: { started: false, modalOpen: false, playerName: '' }
+};
+
+ctx.world = buildWorld(scene);
+ctx.player = new PlayerController(ctx);
+ctx.hud = new Hud(ctx);
+ctx.workbench = new Workbench(ctx);
+ctx.interactions = new Interactions(ctx);
+ctx.tickets = new TicketManager(ctx);
+ctx.phone = new PhoneUI(ctx);
+
+ctx.toggleMute = () => {
+  const muted = ctx.audio.toggleMute();
+  ctx.hud.setMuted(muted);
+  ctx.hud.toast(muted ? 'Sound muted' : 'Sound on', 'info', 1400);
+};
+ctx.hud.setMuted(ctx.audio.muted);
+
+ctx.fastTravel = (zoneKey) => {
+  if (!ctx.state.started || !ZONES[zoneKey]) return;
+  ctx.phone.toggle(false);
+  if (ctx.player.zone === zoneKey && !ctx.workbench.active) {
+    ctx.hud.toast(`You are already in ${ZONES[zoneKey].name}.`, 'info', 1800);
+    return;
+  }
+  ctx.audio.whoosh();
+  ctx.hud.fade(() => {
+    ctx.workbench.forceExit();
+    ctx.player.teleport(zoneKey);
+    ctx.player.applyToCamera(camera);
+    ctx.hud.toast(`Arrived: ${ZONES[zoneKey].name}`, 'info', 1800);
+  });
+};
+
+ctx.bus.on('zone:changed', (zone) => {
+  ctx.hud.setLocation(ZONES[zone].short);
+  ctx.audio.setZone(zone);
+  if (ctx.phone.isOpen && ctx.phone.app === 'map') ctx.phone.renderTravelButtons();
+});
+ctx.hud.setLocation(ZONES.hub.short);
+
+/* ------------------------------------------------------------------ */
+/* Input                                                               */
+/* ------------------------------------------------------------------ */
+
+const drag = { active: false, moved: false, x: 0, y: 0, id: null };
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !ctx.state.started) return;
+  drag.active = true;
+  drag.moved = false;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  drag.id = e.pointerId;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag.active) return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 5) {
+    drag.moved = true;
+    canvas.classList.add('dragging');
+  }
+  if (drag.moved) {
+    if (ctx.player.enabled && !ctx.workbench.controllingCamera && !ctx.state.modalOpen) ctx.player.look(dx, dy);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  }
+});
+
+const endDrag = (e) => {
+  if (!drag.active) return;
+  if (canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+  const wasClick = !drag.moved && e.type === 'pointerup';
+  drag.active = false;
+  drag.moved = false;
+  canvas.classList.remove('dragging');
+  if (wasClick) {
+    ctx.interactions.setPointer(e.clientX, e.clientY);
+    ctx.interactions.click();
+  }
+};
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+const isTyping = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+
+window.addEventListener('keydown', (e) => {
+  if (isTyping(e)) return;
+  const { hud, phone, workbench, state } = ctx;
+  if (e.code === 'Tab') e.preventDefault();
+  if (!state.started) {
+    if (e.code === 'Escape' && hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
+    return;
+  }
+
+  if (e.code === 'Escape') {
+    if (hud.isOpen('#help-modal')) hud.closeModal('#help-modal');
+    else if (hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
+    else if (phone.isOpen) phone.toggle(false);
+    else if (workbench.active) workbench.exit();
+    return;
+  }
+  if (e.code === 'KeyH') {
+    hud.toggleHelp();
+    return;
+  }
+  if (state.modalOpen) return;
+  if (e.code === 'Tab' || e.code === 'KeyP') {
+    phone.toggle();
+    return;
+  }
+  if (e.code === 'KeyM') {
+    ctx.toggleMute();
+    return;
+  }
+  if (workbench.active) {
+    if (e.code === 'KeyV') workbench.cycleView();
+    if (e.code === 'Digit1' || e.code === 'Digit2') {
+      const keys = Object.keys(ctx.world.stations[workbench.station].views);
+      const key = keys[Number(e.code.slice(-1)) - 1];
+      if (key) workbench.setView(key);
+    }
+    return;
+  }
+  ctx.player.keys.add(e.code);
+});
+
+window.addEventListener('keyup', (e) => ctx.player.keys.delete(e.code));
+window.addEventListener('blur', () => ctx.player.keys.clear());
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ------------------------------------------------------------------ */
+/* Start screen                                                        */
+/* ------------------------------------------------------------------ */
+
+const startModal = document.getElementById('start-modal');
+const nameInput = document.getElementById('ojt-name');
+const nameError = document.getElementById('name-error');
+nameInput.value = localStorage.getItem(NAME_KEY) || '';
+
+function clockIn(e) {
+  e.preventDefault();
+  const name = nameInput.value.trim().replace(/\s+/g, ' ');
+  if (!/^[\p{L}\p{N} ._'-]{2,24}$/u.test(name)) {
+    nameError.textContent = 'Please enter 2–24 letters or numbers.';
+    nameInput.focus();
+    return;
+  }
+  localStorage.setItem(NAME_KEY, name);
+  ctx.state.playerName = name;
+  ctx.audio.init();
+  ctx.audio.setZone('hub');
+  ctx.world.setPlayerName(name);
+  startModal.classList.remove('show');
+  ctx.state.modalOpen = false;
+  ctx.state.started = true;
+  ctx.player.teleport('hub');
+  ctx.player.enabled = true;
+  ctx.hud.show();
+  ctx.hud.fade(() => ctx.player.applyToCamera(camera));
+  ctx.tickets.start();
+  ctx.audio.chime();
+  canvas.focus();
+}
+
+document.getElementById('start-form').addEventListener('submit', clockIn);
+document.getElementById('start-leaderboard').addEventListener('click', () => ctx.hud.showLeaderboard());
+nameInput.addEventListener('input', () => {
+  nameError.textContent = '';
+});
+
+/* ------------------------------------------------------------------ */
+/* Render loop                                                         */
+/* ------------------------------------------------------------------ */
+
+const clock = new THREE.Clock();
+const attractPos = new THREE.Vector3(-6, 1.7, -2.6);
+
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (!ctx.state.started) {
+    // slow cinematic pan behind the start screen
+    camera.position.copy(attractPos);
+    ctx.player.yaw = Math.sin(t * 0.12) * 0.75;
+    ctx.player.pitch = -0.08 + Math.sin(t * 0.09) * 0.04;
+    ctx.player.getQuaternion(camera.quaternion);
+  } else {
+    if (!ctx.state.modalOpen) ctx.player.update(dt);
+    ctx.workbench.update(dt);
+    if (!ctx.workbench.controllingCamera) ctx.player.applyToCamera(camera);
+  }
+
+  ctx.world.update(dt, t, camera.position);
+  ctx.tickets.update(dt);
+  ctx.interactions.update(t);
+  ctx.phone.update();
+  renderer.render(scene, camera);
+}
+
+document.getElementById('loading').classList.add('done');
+startModal.classList.add('show');
+ctx.state.modalOpen = true;
+setTimeout(() => nameInput.focus(), 200);
+frame();

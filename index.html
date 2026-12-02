@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alorika Tech Support Simulator</title>
+  <meta name="description" content="A 3D IT support training simulator: fix monitors, LAN cables and network switches as an OJT at Alorika.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231450d8'/%3E%3Cpath d='M17 34a15 15 0 0 1 30 0' stroke='white' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='46' r='5' fill='%23ff7a00'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/phone.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="scene" tabindex="0" aria-label="3D office scene"></canvas>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="loader-logo"><span class="dot"></span>alor<span class="i">&#305;</span>ka</div>
+    <div class="loader-bar"><div></div></div>
+    <p>Building the office&hellip;</p>
+    <noscript><p class="err">This game needs JavaScript enabled.</p></noscript>
+  </div>
+
+  <!-- ============================ HUD ============================ -->
+  <div id="hud" class="hidden">
+    <div id="objective-card" class="objective-card">
+      <div class="oc-head">
+        <span class="oc-badge" id="hud-ticket">#101</span>
+        <span class="oc-title" id="hud-title">Faulty Monitor</span>
+      </div>
+      <div class="oc-label">CURRENT OBJECTIVE</div>
+      <div class="oc-objective" id="hud-objective">&nbsp;</div>
+      <div class="oc-sub" id="hud-sub"></div>
+      <div class="oc-progress"><div id="hud-progress"></div></div>
+      <div class="oc-stats">
+        <div class="stat" title="Active ticket timer">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
+          <span id="hud-timer">00:00</span>
+        </div>
+        <div class="stat mistakes" id="hud-mistakes-wrap" title="Mistakes on this ticket">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>
+          <span id="hud-mistakes">0</span>
+        </div>
+        <div class="stat" title="Current location">
+          <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          <span id="hud-location">IT Hub</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-right">
+      <button id="btn-help" class="round-btn" title="Help (H)" aria-label="Help">?</button>
+      <button id="btn-mute" class="round-btn" title="Mute (M)" aria-label="Toggle sound" aria-pressed="false">
+        <svg class="snd-on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg class="snd-off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+    </div>
+
+    <div id="tooltip" class="tooltip"><div class="tt-title"></div><div class="tt-sub"></div></div>
+    <div id="toasts" class="toasts"></div>
+
+    <div id="wb-vignette" class="wb-vignette"></div>
+    <div id="workbench-bar" class="workbench-bar">
+      <div class="wb-info">
+        <span class="wb-kicker">WORKBENCH MODE</span>
+        <span id="wb-station" class="wb-station"></span>
+        <span class="wb-hint">Scroll to zoom &middot; <kbd>V</kbd> switch view</span>
+      </div>
+      <div id="wb-views" class="wb-views"></div>
+      <button id="wb-exit" class="wb-exit">Exit Workbench <kbd>ESC</kbd></button>
+    </div>
+
+    <div id="countdown" class="countdown">
+      <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" class="cd-track"/><circle cx="50" cy="50" r="45" class="cd-ring" id="countdown-ring"/></svg>
+      <div class="cd-text"><span id="countdown-num">2.0</span><small>Discharging&hellip;</small></div>
+    </div>
+
+    <div id="mistake-vignette" class="mistake-vignette"></div>
+    <div id="controls-hint" class="controls-hint">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
+      <span><kbd>Drag</kbd> look</span>
+      <span><kbd>Click</kbd> interact</span>
+      <span><kbd>TAB</kbd> phone</span>
+      <span><kbd>H</kbd> help</span>
+    </div>
+  </div>
+
+  <!-- ============================ PHONE ============================ -->
+  <button id="phone-toggle" class="phone-toggle hidden" aria-label="Open phone (Tab)" title="Phone (TAB / P)">
+    <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg>
+    <span class="badge chat-badge"></span>
+  </button>
+
+  <div id="phone-notif" class="phone-notif" role="status">
+    <div class="pn-avatar">SM</div>
+    <div class="pn-body"><div class="pn-head"><b>Sir Marco</b><span>Senior Tech &middot; now</span></div><div id="notif-text" class="pn-text"></div></div>
+  </div>
+
+  <div id="phone" class="phone" aria-hidden="true">
+    <div class="phone-frame">
+      <div class="phone-screen">
+        <div class="phone-status">
+          <span id="phone-time">9:41</span>
+          <div class="island"></div>
+          <span class="status-icons">
+            <svg viewBox="0 0 24 16"><path d="M1 15h3v-3H1zM6 15h3V9H6zM11 15h3V6h-3zM16 15h3V2h-3z"/></svg>
+            <span>5G</span>
+            <svg viewBox="0 0 30 16"><rect x="1" y="2" width="24" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="4" width="17" height="8" rx="1.5"/><rect x="26" y="6" width="2.5" height="4" rx="1"/></svg>
+          </span>
+        </div>
+
+        <div class="phone-content">
+          <!-- Home -->
+          <section class="app app-home active" data-app="home">
+            <div class="home-clock" id="home-clock">9:41</div>
+            <div class="home-date" id="home-date"></div>
+            <div class="home-widget" id="home-widget"></div>
+            <div class="app-grid">
+              <button class="app-icon" data-open="tickets">
+                <span class="icon ic-tickets"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 5v12" stroke-dasharray="2 2"/></svg></span>
+                <span class="label">Tickets</span>
+              </button>
+              <button class="app-icon" data-open="chat">
+                <span class="icon ic-chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+                <span class="label">Senior Tech</span>
+                <span class="badge chat-badge"></span>
+              </button>
+              <button class="app-icon" data-open="map">
+                <span class="icon ic-map"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span>
+                <span class="label">Fast Travel</span>
+              </button>
+              <button class="app-icon" data-open="inventory">
+                <span class="icon ic-inv"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></span>
+                <span class="label">Inventory</span>
+                <span class="badge inv-badge"></span>
+              </button>
+            </div>
+            <button class="home-chat-preview" data-open="chat">
+              <div class="avatar">SM</div>
+              <div><b>Sir Marco</b><span id="home-last-msg">No messages yet</span><span id="home-typing" class="typing-inline">typing&hellip;</span></div>
+            </button>
+          </section>
+
+          <!-- Tickets -->
+          <section class="app" data-app="tickets">
+            <header class="app-bar">
+              <button class="app-back" aria-label="Back">&#8249;</button>
+              <h3>Tickets</h3><span id="tickets-summary" class="app-bar-meta"></span>
+            </header>
+            <div class="app-body" id="tickets-list"></div>
+          </section>
+
+          <!-- Chat -->
+          <section class="app" data-app="chat">
+            <header class="app-bar chat-bar">
+              <button class="app-back" aria-label="Back">&#8249;</button>
+              <div class="avatar">SM</div>
+              <div class="chat-who"><b>Sir Marco</b><span><i class="online"></i>Senior Tech Support</span></div>
+            </header>
+            <div class="app-body chat-body" id="chat-body">
+              <div class="chat-day">Today &middot; Alorika IT</div>
+              <div class="msg-row typing" id="chat-typing"><div class="avatar">SM</div><div class="bubble"><span class="dots"><i></i><i></i><i></i></span></div></div>
+            </div>
+          </section>
+
+          <!-- Map -->
+          <section class="app" data-app="map">
+            <header class="app-bar">
+              <button class="app-back" aria-label="Back">&#8249;</button>
+              <h3>Fast Travel</h3><span class="app-bar-meta">Floor 3</span>
+            </header>
+            <div class="app-body map-body">
+              <div class="map-wrap"><svg id="map-svg" viewBox="-12.5 -12.5 25 23" preserveAspectRatio="xMidYMid meet"></svg></div>
+              <div class="travel-buttons" id="travel-buttons"></div>
+            </div>
+          </section>
+
+          <!-- Inventory -->
+          <section class="app" data-app="inventory">
+            <header class="app-bar">
+              <button class="app-back" aria-label="Back">&#8249;</button>
+              <h3>Inventory</h3><span id="inv-count" class="app-bar-meta"></span>
+            </header>
+            <div class="app-body" id="inventory-grid"></div>
+          </section>
+        </div>
+
+        <button class="home-indicator" id="phone-home" aria-label="Home"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================ MODALS ============================ -->
+  <div id="fade" class="fade"></div>
+
+  <div id="start-modal" class="modal start-modal">
+    <div class="start-card">
+      <div class="brand">
+        <div class="brand-mark"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="url(#bm)"/><path d="M17 35a15 15 0 0 1 30 0" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M47 35c0 7-4 10-11 10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="33" cy="45" r="4.5" fill="#ff7a00"/><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1450d8"/><stop offset="1" stop-color="#19c2b5"/></linearGradient></defs></svg></div>
+        <div>
+          <div class="brand-word">alor<span class="i">&#305;</span>ka</div>
+          <div class="brand-sub">Tech Support Simulator</div>
+        </div>
+      </div>
+      <p class="start-lead">Day 1 of your On-the-Job Training. Three tickets are waiting in the queue: a dead monitor, a broken LAN connection and a flapping network switch. Sir Marco will guide you &mdash; fix them fast and without mistakes.</p>
+      <form id="start-form" autocomplete="off">
+        <label for="ojt-name">OJT Name</label>
+        <div class="name-row">
+          <input id="ojt-name" maxlength="24" placeholder="e.g. Juan Dela Cruz" spellcheck="false">
+          <button type="submit" class="btn primary">Clock In &rarr;</button>
+        </div>
+        <div id="name-error" class="name-error" role="alert"></div>
+      </form>
+      <div class="start-actions">
+        <button id="start-leaderboard" class="btn ghost" type="button">&#127942; Leaderboard</button>
+      </div>
+      <div class="start-controls">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Walk (<kbd>Shift</kbd> run)</span></div>
+        <div><kbd>Drag</kbd><span>Look around</span></div>
+        <div><kbd>Click</kbd><span>Interact / inspect</span></div>
+        <div><kbd>TAB</kbd><kbd>P</kbd><span>Smartphone</span></div>
+        <div><kbd>ESC</kbd><span>Exit workbench</span></div>
+        <div><kbd>M</kbd><span>Mute</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="leaderboard-modal" class="modal">
+    <div class="card lb-card">
+      <div class="card-head">
+        <h2>&#127942; Leaderboard</h2>
+        <span id="lb-source" class="lb-source"></span>
+      </div>
+      <p class="card-sub">Best score on each ticket, summed. Ties broken by total time.</p>
+      <table class="lb-table">
+        <thead><tr><th>#</th><th>OJT</th><th>Tickets</th><th>Time</th><th>Score</th></tr></thead>
+        <tbody id="lb-body"></tbody>
+      </table>
+      <button id="lb-close" class="btn primary">Close</button>
+    </div>
+  </div>
+
+  <div id="summary-modal" class="modal">
+    <div class="card summary-card">
+      <div class="sum-check"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg></div>
+      <div class="sum-kicker">TICKET RESOLVED</div>
+      <h2 id="sum-title"></h2>
+      <p id="sum-employee" class="card-sub"></p>
+      <div class="sum-main">
+        <div class="sum-grade" id="sum-grade">S</div>
+        <div class="sum-score"><span id="sum-score">0</span><small>points</small></div>
+      </div>
+      <div class="sum-stats">
+        <div><small>Time</small><b id="sum-time">00:00</b><span id="sum-par"></span></div>
+        <div><small>Mistakes</small><b id="sum-mistakes">0</b><span>&minus;125 each</span></div>
+      </div>
+      <div id="sum-breakdown" class="sum-breakdown"></div>
+      <div id="sum-save" class="sum-save"></div>
+      <button id="sum-continue" class="btn primary wide">Continue</button>
+    </div>
+  </div>
+
+  <div id="final-modal" class="modal">
+    <div class="card final-card">
+      <div class="sum-kicker">SHIFT COMPLETE</div>
+      <h2>Outstanding work, <span id="final-name"></span>!</h2>
+      <p class="card-sub">All three tickets resolved. Here&rsquo;s your OJT performance report.</p>
+      <div class="final-score"><span id="final-score">0</span><small>total points</small></div>
+      <div class="final-stats">
+        <div><small>Total time</small><b id="final-time">00:00</b></div>
+        <div><small>Mistakes</small><b id="final-mistakes">0</b></div>
+        <div><small>Rank</small><b id="final-rank">&mdash;</b></div>
+      </div>
+      <div id="final-tickets" class="final-tickets"></div>
+      <div class="final-actions">
+        <button id="final-leaderboard" class="btn ghost">&#127942; Leaderboard</button>
+        <button id="final-restart" class="btn primary">Start New Shift</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="help-modal" class="modal">
+    <div class="card help-card">
+      <div class="card-head"><h2>How to play</h2></div>
+      <div class="help-grid">
+        <section>
+          <h4>Controls</h4>
+          <ul>
+            <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows &mdash; walk, <kbd>Shift</kbd> to run</li>
+            <li><kbd>Drag</kbd> mouse &mdash; look around (<kbd>Q</kbd>/<kbd>E</kbd> turn)</li>
+            <li><kbd>Click</kbd> &mdash; interact with highlighted objects</li>
+            <li><kbd>TAB</kbd> / <kbd>P</kbd> &mdash; smartphone</li>
+            <li><kbd>V</kbd>, <kbd>1</kbd>/<kbd>2</kbd> &mdash; switch workbench view</li>
+            <li><kbd>ESC</kbd> &mdash; close phone / exit workbench</li>
+            <li><kbd>M</kbd> mute &middot; <kbd>H</kbd> this help</li>
+          </ul>
+        </section>
+        <section>
+          <h4>The job</h4>
+          <ul>
+            <li>Follow the <b>objective card</b> (top-left) and the orange <b>waypoint</b>.</li>
+            <li>Click a workstation or the rack to enter <b>Workbench Mode</b>; switch to the <b>Back Panel View</b> to reach ports.</li>
+            <li><b>Cyan rings</b> mark what to click next.</li>
+            <li>Use the phone&rsquo;s <b>Fast Travel</b> app to jump between rooms.</li>
+            <li>Score = speed + accuracy. Every mistake costs 125 points.</li>
+          </ul>
+        </section>
+      </div>
+      <button id="help-close" class="btn primary">Got it</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

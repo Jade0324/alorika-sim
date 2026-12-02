@@ -1,0 +1,278 @@
+/**
+ * audio.js
+ * All sound effects are synthesized live with the Web Audio API.
+ * No audio files are loaded.
+ */
+
+const MUTE_KEY = 'alorika_sim_muted';
+
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.sfx = null;
+    this.ambience = null;
+    this.fanGain = null;
+    this.humGain = null;
+    this.noiseBuffer = null;
+    this.muted = localStorage.getItem(MUTE_KEY) === '1';
+    this.lastStep = 0;
+  }
+
+  /** Must be called from a user gesture (browser autoplay policy). */
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 4;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.9;
+    this.master.connect(comp);
+    comp.connect(this.ctx.destination);
+
+    this.sfx = this.ctx.createGain();
+    this.sfx.gain.value = 0.8;
+    this.sfx.connect(this.master);
+
+    this.noiseBuffer = this.makeNoiseBuffer(2);
+    this.startAmbience();
+  }
+
+  get ready() {
+    return !!this.ctx;
+  }
+
+  makeNoiseBuffer(seconds) {
+    const len = Math.floor(this.ctx.sampleRate * seconds);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      // light pinking so the noise is less harsh
+      last = 0.97 * last + 0.03 * white;
+      data[i] = white * 0.6 + last * 3;
+    }
+    return buf;
+  }
+
+  startAmbience() {
+    const c = this.ctx;
+    this.ambience = c.createGain();
+    this.ambience.gain.value = 0.5;
+    this.ambience.connect(this.master);
+
+    // HVAC / office room tone
+    const room = c.createBufferSource();
+    room.buffer = this.noiseBuffer;
+    room.loop = true;
+    const roomLp = c.createBiquadFilter();
+    roomLp.type = 'lowpass';
+    roomLp.frequency.value = 260;
+    const roomGain = c.createGain();
+    roomGain.gain.value = 0.05;
+    room.connect(roomLp).connect(roomGain).connect(this.ambience);
+    room.start();
+
+    // server fans (louder in the equipment room)
+    const fan = c.createBufferSource();
+    fan.buffer = this.noiseBuffer;
+    fan.loop = true;
+    fan.playbackRate.value = 0.7;
+    const fanBp = c.createBiquadFilter();
+    fanBp.type = 'bandpass';
+    fanBp.frequency.value = 900;
+    fanBp.Q.value = 0.6;
+    this.fanGain = c.createGain();
+    this.fanGain.gain.value = 0.0;
+    fan.connect(fanBp).connect(this.fanGain).connect(this.ambience);
+    fan.start();
+
+    // electrical hum
+    const hum = c.createOscillator();
+    hum.type = 'sine';
+    hum.frequency.value = 60;
+    this.humGain = c.createGain();
+    this.humGain.gain.value = 0.006;
+    hum.connect(this.humGain).connect(this.ambience);
+    hum.start();
+  }
+
+  setZone(zoneKey) {
+    if (!this.ctx || !this.fanGain) return;
+    const now = this.ctx.currentTime;
+    const inServer = zoneKey === 'equipment';
+    this.fanGain.gain.cancelScheduledValues(now);
+    this.fanGain.gain.setTargetAtTime(inServer ? 0.07 : 0.0, now, 0.6);
+    this.humGain.gain.setTargetAtTime(inServer ? 0.016 : 0.006, now, 0.6);
+  }
+
+  setServerFans(on) {
+    if (!this.ctx || !this.fanGain) return;
+    const now = this.ctx.currentTime;
+    this.fanGain.gain.setTargetAtTime(on ? 0.07 : 0.015, now, 0.4);
+  }
+
+  setMuted(muted) {
+    this.muted = muted;
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    if (this.master) {
+      const now = this.ctx.currentTime;
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(muted ? 0 : 0.9, now, 0.05);
+    }
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  /* ---------------- primitives ---------------- */
+
+  tone({ type = 'sine', freq = 440, freqEnd = null, start = 0, dur = 0.2, gain = 0.3, attack = 0.005, release = null, filter = null, dest = null }) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const t0 = c.currentTime + start;
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(1, freqEnd), t0 + dur);
+    const g = c.createGain();
+    const rel = release ?? dur * 0.8;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
+    g.gain.setValueAtTime(gain, t0 + Math.max(attack, dur - rel));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    let node = osc;
+    if (filter) {
+      const f = c.createBiquadFilter();
+      f.type = filter.type || 'lowpass';
+      f.frequency.value = filter.freq || 1200;
+      f.Q.value = filter.q || 0.7;
+      node.connect(f);
+      node = f;
+    }
+    node.connect(g).connect(dest || this.sfx);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  }
+
+  noise({ start = 0, dur = 0.1, gain = 0.3, type = 'bandpass', freq = 2000, freqEnd = null, q = 1, attack = 0.002 }) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const t0 = c.currentTime + start;
+    const src = c.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(this.sfx);
+    src.start(t0, Math.random() * 1.5);
+    src.stop(t0 + dur + 0.05);
+  }
+
+  /* ---------------- game sounds ---------------- */
+
+  ping() {
+    this.tone({ type: 'sine', freq: 1318.5, dur: 0.16, gain: 0.22, release: 0.12 });
+    this.tone({ type: 'sine', freq: 1760, start: 0.11, dur: 0.38, gain: 0.2, release: 0.3 });
+    this.tone({ type: 'sine', freq: 1760, start: 0.3, dur: 0.3, gain: 0.05, release: 0.25 });
+  }
+
+  click() {
+    this.noise({ dur: 0.045, gain: 0.5, freq: 3200, q: 2 });
+    this.tone({ type: 'square', freq: 1800, freqEnd: 900, dur: 0.03, gain: 0.08, filter: { freq: 3000 } });
+    this.tone({ type: 'sine', freq: 160, freqEnd: 70, dur: 0.08, gain: 0.25 });
+  }
+
+  unplug() {
+    this.noise({ dur: 0.07, gain: 0.35, freq: 1400, freqEnd: 600, q: 1.5 });
+    this.tone({ type: 'triangle', freq: 600, freqEnd: 220, dur: 0.09, gain: 0.12 });
+  }
+
+  beep() {
+    this.tone({ type: 'square', freq: 988, dur: 0.09, gain: 0.08, filter: { freq: 2500 } });
+    this.tone({ type: 'sine', freq: 1976, start: 0.09, dur: 0.12, gain: 0.1 });
+  }
+
+  buzz() {
+    this.tone({ type: 'sawtooth', freq: 130, dur: 0.38, gain: 0.18, filter: { freq: 900 }, release: 0.1 });
+    this.tone({ type: 'sawtooth', freq: 138, dur: 0.38, gain: 0.14, filter: { freq: 900 }, release: 0.1 });
+    this.tone({ type: 'square', freq: 92, start: 0.02, dur: 0.3, gain: 0.06, filter: { freq: 500 } });
+  }
+
+  chime() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, i) => {
+      this.tone({ type: 'triangle', freq: f, start: i * 0.09, dur: 0.6, gain: 0.16, release: 0.5 });
+      this.tone({ type: 'sine', freq: f * 2, start: i * 0.09, dur: 0.4, gain: 0.04, release: 0.35 });
+    });
+    this.noise({ start: 0.35, dur: 0.6, gain: 0.05, type: 'highpass', freq: 6000, q: 0.5 });
+  }
+
+  pickup() {
+    this.tone({ type: 'sine', freq: 420, freqEnd: 980, dur: 0.18, gain: 0.18 });
+    this.noise({ dur: 0.15, gain: 0.08, freq: 1800, freqEnd: 4000, q: 1 });
+  }
+
+  drop() {
+    this.tone({ type: 'sine', freq: 180, freqEnd: 60, dur: 0.2, gain: 0.3 });
+    this.noise({ dur: 0.12, gain: 0.2, type: 'lowpass', freq: 900 });
+  }
+
+  whoosh() {
+    this.noise({ dur: 0.55, gain: 0.25, type: 'bandpass', freq: 400, freqEnd: 3200, q: 0.8, attack: 0.2 });
+  }
+
+  step() {
+    const now = performance.now();
+    if (now - this.lastStep < 120) return;
+    this.lastStep = now;
+    this.noise({ dur: 0.07, gain: 0.07, type: 'lowpass', freq: 380 });
+  }
+
+  powerDown() {
+    this.tone({ type: 'sine', freq: 620, freqEnd: 60, dur: 0.7, gain: 0.15 });
+    this.noise({ dur: 0.6, gain: 0.06, type: 'lowpass', freq: 1200, freqEnd: 120 });
+  }
+
+  bootUp() {
+    this.tone({ type: 'sine', freq: 90, freqEnd: 520, dur: 0.8, gain: 0.12 });
+    this.tone({ type: 'triangle', freq: 880, start: 0.75, dur: 0.15, gain: 0.08 });
+    this.tone({ type: 'triangle', freq: 1320, start: 0.9, dur: 0.22, gain: 0.08 });
+  }
+
+  tick() {
+    this.tone({ type: 'square', freq: 1500, dur: 0.035, gain: 0.05, filter: { freq: 3500 } });
+  }
+
+  phoneOpen() {
+    this.noise({ dur: 0.12, gain: 0.06, freq: 2500, freqEnd: 5000, q: 0.8 });
+    this.tone({ type: 'sine', freq: 660, freqEnd: 990, dur: 0.08, gain: 0.05 });
+  }
+
+  phoneClose() {
+    this.noise({ dur: 0.1, gain: 0.05, freq: 3500, freqEnd: 1500, q: 0.8 });
+  }
+
+  tap() {
+    this.tone({ type: 'sine', freq: 1200, dur: 0.03, gain: 0.05 });
+  }
+
+  typing() {
+    this.noise({ dur: 0.02, gain: 0.03, freq: 4000, q: 3 });
+  }
+}
