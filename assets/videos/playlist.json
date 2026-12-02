@@ -1,0 +1,13 @@
+{
+  "_help": "Alorika TV playlist. Put .mp4 files in assets/videos/ and list them below (or run: php tools/build_playlist.php). See VIDEO.md.",
+  "_example": {
+    "title": "How to crimp an RJ45 cable (T568B)",
+    "file": "crimping-tutorial.mp4",
+    "poster": "crimping-tutorial.jpg",
+    "captions": "crimping-tutorial.vtt",
+    "presenter": "Sir Marco (your name here)",
+    "duration": "4:32"
+  },
+  "showreel": true,
+  "videos": []
+}
