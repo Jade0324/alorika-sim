@@ -18,7 +18,7 @@ Written December 2026 to hand off the next round of work. **Read `COLLAB.md` fir
 | **Vendor Three.js locally** (`js/vendor/three.module.js`) and add a service worker | Runs offline in a classroom with no internet; first load gets faster | `index.html` import map |
 | **Touch controls** (virtual joystick + tap to interact) | Playable on phones and tablets | new `js/touch.js` |
 | **Resume shift** (save ticket progress to localStorage) | Refreshing the page no longer wipes a run | `tickets.js` |
-| **Achievements** ("Flawless OJT", "Coffee Addict ×5", "Speedrunner", "Read the Whiteboard") | Replay value; cheap to build with the existing bus events | new `js/achievements.js` listening to `ticket:resolved`, `action`, `mistake` |
+| ~~**Achievements**~~ **Done:** 10 unlockables in `js/achievements.js` (press **J**). Next: show them on the final card and add achievements per ticket | Replay value | `js/achievements.js` |
 | **InstancedMesh for LEDs and glows** | ~80 LED meshes become 2 draw calls | `rooms.js` |
 | **Pause timers on `visibilitychange`** | Fair timing if the player switches tabs | `tickets.js` |
 
