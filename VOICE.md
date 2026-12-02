@@ -1,0 +1,95 @@
+# NPC Voices: ElevenLabs Voice Barks
+
+The office talks. Sir Marco, the employees, the call-centre agents and the PA system have **43 short
+voiced lines** ("barks"). They play on game events, come from the speaker's position in 3D, and show a
+caption or a speech bubble.
+
+The clips were generated **once** with ElevenLabs and are shipped as small MP3 files in `assets/voice/`.
+**No API key is needed to play the game.** The key is only used by the generator tool on your own machine.
+
+---
+
+## How it works
+
+| Piece | File | Role |
+|---|---|---|
+| Script | `assets/voice/lines.json` | Every speaker (ElevenLabs `voice_id` + settings) and every line (`id`, `speaker`, `group`, `text`) |
+| Generator | `tools/generate_voices.php` | Calls the ElevenLabs API for missing lines, writes `<id>.mp3`, guards your credit budget |
+| Manifest | `assets/voice/manifest.json` | Generated list of clips that actually exist, so the game never requests a missing file (zero-404 rule) |
+| Runtime | `js/voice.js` + `css/voice.css` | `VoiceDirector`: picks lines, spatial audio, phone/PA filters, captions, bubbles, head-nod animation |
+
+`main.js` only adds three lines: the import, `ctx.voice = new VoiceDirector(ctx)` and `ctx.voice.update()` in the loop.
+The voice layer **listens** to game events and never changes game state (see `COLLAB.md`).
+
+### When characters talk
+
+| Moment | Who / what |
+|---|---|
+| Shift starts | PA joke ("whoever microwaved fish…") → Marco's welcome; Pro Mode → Marco reacts |
+| Every mistake (`hud.flashMistake`) | Marco scolds you (5 variants, interrupts other lines) |
+| Tracked ticket advances a step | Marco praises you (≈55% of the time, 10 s cooldown) |
+| Entering ticket #104 *ESD strap* / #105 *terminal* steps | Marco's step-specific line |
+| POST "3 short beeps" toast / cable-tester toast | Marco's RAM / tester joke |
+| Ticket resolved | Marco "ticket closed" (or "all done"); Grace from the NOC for #103 |
+| Clicking Jessa / Paolo / Mika / Ken (their toast) | Their voice, chosen to match what the toast says (greeting, waiting, thanks) |
+| Clicking Sir Marco | A joke |
+| Coffee machine | Marco: "Easy on the coffee!" |
+| Stuck on a step for ~2 minutes | Marco nags you |
+| First time entering the server room | PA: "the server room is not a sauna" |
+| Walking past seated agents | Funny call snippets ("the cloud is not literally in the sky"), from their seat |
+
+### Audio modes
+
+- **Spatial**: the voice comes from the NPC's 3D position (HRTF panner, distance falloff). A speech bubble shows over their head, and their head nods with the loudness of the voice.
+- **Phone**: Marco when you are not near him, and Grace (who is never on the floor), are band-pass filtered like a phone call (📱 caption).
+- **PA**: the announcer has a band-pass filter plus echo (📢 caption).
+
+Voices duck the ambient room tone, go through the master gain (so **M** mutes them too), and can be toggled
+with the **speech-bubble button** (top-right) or **N**. The setting is saved in `localStorage`.
+
+---
+
+## Adding or changing lines
+
+1. Edit `assets/voice/lines.json`: add `{ "id", "speaker", "group", "text" }`. Keep lines short and punchy.
+2. Preview the cost: `php tools/generate_voices.php --dry-run`
+3. Generate the missing clips:
+   ```
+   php tools/generate_voices.php --key-file=C:/Users/<you>/elevenlabs.key --cost-per-char=0.5
+   ```
+   - Only missing files are generated. Use `--force` to regenerate everything, or `--only=id1,id2` for specific lines.
+   - `--reserve=300` (default) stops before the account drops below 300 credits.
+   - `--cost-per-char=0.5` matches `eleven_flash_v2_5` billing measured on this account (the default of 1.0 is the safe assumption).
+4. The manifest is rewritten automatically. Reload the game.
+
+To play a line from gameplay code: `ctx.bus.emit('voice:play', { speaker: 'marco', group: 'good' })`
+or `{ id: 'p_thanks' }`. Add `at: THREE.Vector3` for a spatial source and `priority: 3` to interrupt.
+
+### Speakers (ElevenLabs premade voices: these work on the free tier)
+
+| Speaker | Voice | Used for |
+|---|---|---|
+| `marco` | Chris (charming, down-to-earth) | Sir Marco |
+| `jessa` | Jessica (playful, bright) | Jessa (#101) |
+| `paolo` | Liam (energetic) | Paolo (#102) |
+| `grace` | Matilda (professional) | NOC (#103) |
+| `mika` / `agentF` | Laura (quirky) | Mika (#104) and female agents |
+| `ken` / `agentM` | Will (relaxed) | Ken (#105) and male agents |
+| `pa` | Daniel (broadcaster) | PA announcements |
+
+> **Free-tier limits:** the API rejects *library* voices (e.g. community voices) with `402 paid_plan_required`.
+> Only premade voices work unless the account is upgraded.
+
+---
+
+## Budget used (December 2026)
+
+- **Account:** free tier, 10,000 credits per month (resets 25 Dec 2026). 8,347 were already used before this work.
+- **The pack:** 43 clips, 2,069 characters (1.1 MB of MP3), cost **1,037 credits** with `eleven_flash_v2_5` (0.5 credit per character).
+- **Left:** 616 credits at the time of writing, enough for roughly 1,000 more characters of flash voice lines.
+- **Sound effects (`/v1/sound-generation`) were not generated.** They cost much more per clip than short voice lines, and the procedural Web Audio SFX already cover every action. See `ROADMAP.md`.
+
+## Security
+
+- The key lives **outside the repo** (e.g. `C:/Users/<you>/elevenlabs.key`), and `*.key`, `.env` and `api/config.local.php` are git-ignored.
+- The game never calls ElevenLabs at runtime, so nothing secret is ever sent to the browser. That matters because the repo is public.

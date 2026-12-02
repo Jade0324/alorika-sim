@@ -9,3 +9,9 @@ desktop.ini
 *.log
 api/config.local.php
 node_modules/
+
+# Secrets — never commit API keys (repo is public)
+elevenlabs.key
+*.key
+.env
+api/config.local.php

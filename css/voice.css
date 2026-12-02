@@ -1,0 +1,32 @@
+/* NPC voice captions + speech bubbles (js/voice.js) */
+.voice-caption {
+  position: fixed; left: 50%; bottom: 104px; z-index: 35;
+  display: flex; align-items: baseline; gap: 8px; max-width: min(640px, 70vw);
+  padding: 9px 16px; border-radius: 14px;
+  background: rgba(6, 12, 26, 0.82); border: 1px solid rgba(160, 190, 255, 0.18);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  font: 600 14px/1.4 "Segoe UI", Arial, sans-serif; color: #e9efff;
+  transform: translate(-50%, 12px); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+}
+.voice-caption.show { opacity: 1; transform: translate(-50%, 0); }
+.voice-caption .vc-name { white-space: nowrap; }
+.voice-caption .vc-name::after { content: ":"; }
+.voice-caption .vc-text { font-weight: 500; }
+
+.voice-bubble {
+  position: fixed; left: 0; top: 0; z-index: 34; max-width: 260px;
+  padding: 8px 12px; border-radius: 14px; border: 2px solid #35e0ff;
+  background: rgba(255, 255, 255, 0.96); color: #111827;
+  font: 600 13px/1.35 "Segoe UI", Arial, sans-serif; text-align: center;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.voice-bubble::after {
+  content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+  border: 8px solid transparent; border-top-color: inherit; border-bottom: 0;
+}
+.voice-bubble.show { opacity: 1; }
+
+.voice-toggle svg { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.voice-toggle.muted { opacity: 0.55; }
+.voice-toggle.muted svg { stroke: #ff4d5e; }
