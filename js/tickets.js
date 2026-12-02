@@ -246,6 +246,7 @@ const DEFS = [
 ];
 
 const MARCO = 'marco';
+const RESUME_KEY = 'alorika_sim_resume';
 
 export class TicketManager {
   constructor(ctx) {
@@ -255,6 +256,9 @@ export class TicketManager {
     this.shiftWave = 0;
     this.shiftTotalScore = 0;
     this.shiftStreak = 0;
+    this.combo = 0;
+    this.coffeeCount = 0;
+    this.customDescribers = [];
     this.activeIds = DEFS.map((d) => d.id);
     this.tickets = new Map();
     this.trackedId = null;
@@ -365,6 +369,118 @@ export class TicketManager {
     this.refresh();
   }
 
+  /** Register custom tooltip describers for add-on station prefixes (COLLAB.md). */
+  registerDescriber(prefix, fn) {
+    if (typeof prefix === 'string' && typeof fn === 'function') {
+      this.customDescribers.push({ prefix, fn });
+    }
+  }
+
+  /* ---------------- auto-save / resume shift ---------------- */
+
+  getSavedShift() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+      if (!raw || typeof raw !== 'object' || !raw.resolved) return null;
+      const done = Object.keys(raw.resolved).filter((id) => DEFS.some((d) => d.id === id));
+      if (!done.length || done.length >= DEFS.length) return null;
+      return raw;
+    } catch {
+      return null;
+    }
+  }
+
+  saveShiftProgress() {
+    if (this.isShift) return;
+    const resolved = {};
+    for (const [id, t] of this.tickets) {
+      if (t.status === 'resolved' && t.result) {
+        resolved[id] = { time: t.result.time, mistakes: t.result.mistakes, score: t.result.score };
+      }
+    }
+    const count = Object.keys(resolved).length;
+    if (count === 0 || count >= DEFS.length) {
+      this.clearSavedShift();
+      return;
+    }
+    try {
+      localStorage.setItem(
+        RESUME_KEY,
+        JSON.stringify({
+          playerName: this.ctx.state.playerName,
+          mode: this.mode,
+          savedAt: Date.now(),
+          resolved
+        })
+      );
+    } catch {
+      // ignore storage quota
+    }
+  }
+
+  clearSavedShift() {
+    try {
+      localStorage.removeItem(RESUME_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  resumeSavedShift(saved) {
+    const mode = saved?.mode === 'pro' ? 'pro' : 'guided';
+    this.mode = mode;
+    this.inventory = [];
+    this.summaryPending = false;
+    this.proHintUntil = 0;
+    this.combo = 0;
+    this.coffeeCount = 0;
+    this.ctx.hud.setCombo(0);
+    this.ctx.bus.emit('inventory:changed', this.inventory);
+    this.ctx.world.resetAll();
+    this.initTicketMap(DEFS.map((d) => d.id), { sla: false });
+
+    const { world } = this.ctx;
+    let doneCount = 0;
+    for (const [id, rec] of Object.entries(saved.resolved || {})) {
+      const t = this.get(id);
+      if (!t || !rec || !rec.score) continue;
+      t.status = 'resolved';
+      t.started = true;
+      t.step = t.def.steps.length;
+      t.elapsed = rec.time || 0;
+      t.mistakes = rec.mistakes || 0;
+      t.result = { time: t.elapsed, mistakes: t.mistakes, score: rec.score, save: { source: 'local' } };
+      doneCount += 1;
+      if (t.def.npc) world.setNpcResolved(t.def.npc, true);
+      if (id === '101') {
+        world.stations.A.screen.setData({ user: 'Jessa', subtitle: 'Status: Ready for calls' });
+        world.stations.A.screen.setMode('desktop');
+        world.stations.A.monitor.powerLed.set('blue');
+      } else if (id === '102') {
+        const B = world.stations.B;
+        B.removeBadCable(() => {
+          B.setNewCable('both');
+          B.setNic(true);
+          B.screen.setMode('portal');
+        });
+      } else if (id === '103') {
+        world.stations.rack.setUplink('port4');
+        world.stations.rack.setLeds('allGreen');
+      } else if (id === '104') {
+        const bench = world.stations.bench;
+        bench.setEsd(true);
+        bench.removeBadRam(() => bench.installGoodRam(() => bench.bootOk()));
+      } else if (id === '105') {
+        world.stations.C.screen.setMode('portal');
+      }
+    }
+
+    const open = [...this.tickets.values()].filter((x) => x.status !== 'resolved');
+    this.say(`Welcome back, **{name}**! Resumed your shift with **${doneCount}/${DEFS.length}** tickets already resolved. 💪`);
+    if (open.length) this.track(open[0].def.id, { silent: false });
+    else this.changed();
+  }
+
   /* ---------------- lifecycle ---------------- */
 
   start(mode = 'guided') {
@@ -372,6 +488,10 @@ export class TicketManager {
     this.inventory = [];
     this.summaryPending = false;
     this.proHintUntil = 0;
+    this.combo = 0;
+    this.coffeeCount = 0;
+    this.ctx.hud.setCombo(0);
+    if (mode !== 'shift') this.clearSavedShift();
     this.ctx.bus.emit('inventory:changed', this.inventory);
     const name = this.ctx.state.playerName;
 
@@ -400,6 +520,8 @@ export class TicketManager {
     this.inventory = [];
     this.summaryPending = false;
     this.proHintUntil = 0;
+    this.combo = 0;
+    this.ctx.hud.setCombo(0);
     this.ctx.workbench.forceExit();
     this.ctx.world.resetAll();
     this.ctx.bus.emit('inventory:changed', this.inventory);
@@ -447,7 +569,14 @@ export class TicketManager {
     t.step += 1;
     t.lastProgress = t.elapsed;
     this.proHintUntil = 0;
+    this.combo += 1;
+    this.ctx.hud.setCombo(this.combo);
+    if (this.combo >= 2) {
+      t.diagBonus = Math.min(100, t.diagBonus + 10);
+      if (this.ctx.audio.comboChime) this.ctx.audio.comboChime(this.combo);
+    }
     if (calloutText) this.callout(calloutText, 'ok');
+    else if (this.combo >= 3) this.callout(`🔥 ${this.combo}x Clean Streak!`, 'ok');
     if (t.step >= t.def.steps.length) {
       this.resolve(t);
       return;
@@ -465,6 +594,8 @@ export class TicketManager {
     }
     this.cooldowns.set(key, now);
     t.mistakes += 1;
+    this.combo = 0;
+    this.ctx.hud.setCombo(0);
     this.ctx.audio.buzz();
     this.ctx.hud.flashMistake();
     this.callout('−125 Mistake', 'err');
@@ -761,10 +892,34 @@ export class TicketManager {
         this.ctx.phone.openApp('tickets');
         return;
       case 'deco:coffee':
+        this.coffeeCount += 1;
         this.ctx.audio.coffeeBoost();
         this.ctx.player.applyCoffeeBoost(30);
-        this.callout('☕ Espresso Sprint +35% (30s)', 'info');
-        this.toast('☕ Kapeng barako boost! +35% movement speed for 30 seconds!', 'success');
+        if (this.coffeeCount >= 3) {
+          this.ctx.player.applyCaffeineJitter(12);
+          this.callout('☕⚡ CAFFEINE OVERDRIVE!', 'info');
+          this.toast('Too much kapeng barako! Hands are shaking — easy on the espresso!', 'info');
+        } else {
+          this.callout('☕ Espresso Sprint +35% (30s)', 'info');
+          this.toast('☕ Kapeng barako boost! +35% movement speed for 30 seconds!', 'success');
+        }
+        return;
+      case 'deco:printer':
+        if (this.ctx.audio.printerJam) this.ctx.audio.printerJam();
+        this.callout('⚠ PC LOAD LETTER', 'err');
+        this.toast('Floor 3 printer jammed — good thing nobody filed a ticket for it yet!', 'info');
+        return;
+      case 'deco:water':
+        if (this.ctx.audio.waterPour) this.ctx.audio.waterPour();
+        if (this.ctx.player.jitterLeft > 0) {
+          this.ctx.player.jitterLeft = 0;
+          this.coffeeCount = 0;
+          this.callout('💧 Hydrated · Jitters Calmed', 'ok');
+          this.toast('💧 Ice-cold water calmed the caffeine jitters — sprint boost stays active!', 'success');
+        } else {
+          this.callout('💧 Stay Hydrated', 'info');
+          this.toast('💧 Crisp cold water! Staying sharp on Floor 3.', 'info');
+        }
         return;
       case 'deco:whiteboard':
         this.ctx.audio.tap();
@@ -1436,9 +1591,12 @@ export class TicketManager {
     }
 
     if (t.def.npc) this.ctx.world.setNpcResolved(t.def.npc, true);
+    const confettiOrigin = this.ctx.world.poi[t.def.station];
+    if (confettiOrigin && this.ctx.world.spawnConfetti) this.ctx.world.spawnConfetti(confettiOrigin);
     this.ctx.audio.chime();
     this.say(t.def.done);
     this.toast(t.def.thanks, 'success');
+    this.saveShiftProgress();
     this.ctx.bus.emit('ticket:resolved', { id: t.def.id });
     this.changed();
 
@@ -1561,6 +1719,14 @@ export class TicketManager {
     return poi[step.where] || null;
   }
 
+  /** Waypoint used by the top HUD compass strip (respects Pro Mode hint hiding). */
+  activeWaypoint() {
+    const t = this.tracked;
+    if (!t || t.status === 'resolved') return null;
+    if (this.isPro && this.proHintUntil <= 0) return null;
+    return this.waypointFor(t);
+  }
+
   zoneOfStep(t) {
     const where = this.stepOf(t)?.where;
     if (!where) return null;
@@ -1679,6 +1845,12 @@ export class TicketManager {
   /** Tooltip text for a hovered interactable. */
   describe(entry) {
     const a = entry.action;
+    for (const d of this.customDescribers) {
+      if (a.startsWith(d.prefix)) {
+        const custom = d.fn(entry);
+        if (custom) return custom;
+      }
+    }
     const t101 = this.get('101');
     const t102 = this.get('102');
     const t103 = this.get('103');
@@ -1738,6 +1910,8 @@ export class TicketManager {
       case 'npc:ken': return { title: 'Ken Bautista', sub: `CSR · ${ticketTag(t105)}` };
       case 'ojt:desk': return { title: 'Your OJT desk', sub: 'Click to open the Tickets app' };
       case 'deco:coffee': return { title: 'Kapeng Barako Espresso', sub: 'Click for +35% Sprint Boost (30s)' };
+      case 'deco:water': return { title: 'Cold Water Dispenser', sub: this.ctx.player.jitterLeft > 0 ? 'Click to hydrate & calm caffeine jitters!' : 'Click for a refreshing sip of water' };
+      case 'deco:printer': return { title: 'Floor 3 Shared Printer', sub: 'Status LED blinking amber · Click to inspect', tone: 'warn' };
       case 'deco:whiteboard': return { title: 'OJT Golden Rules Whiteboard', sub: 'Click to read full cheat sheet' };
       default: return { title: entry.label, sub: 'Click to interact' };
     }

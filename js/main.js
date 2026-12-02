@@ -5,6 +5,7 @@
  * shared `ctx` object and a tiny event bus.
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld, ZONES, zoneAt } from './rooms.js';
 import { AudioEngine } from './audio.js';
 import { Interactions, Workbench } from './interactions.js';
@@ -13,6 +14,8 @@ import { PhoneUI, Hud } from './phoneUI.js';
 import { getLeaderboard } from './api.js';
 import { VoiceDirector } from './voice.js';
 import { Achievements } from './achievements.js';
+import { Settings } from './settings.js';
+import { TrainingCenter } from './training.js';
 
 const NAME_KEY = 'alorika_sim_player';
 
@@ -52,6 +55,10 @@ class PlayerController {
     this.stepAccum = 0;
     this.zone = 'hub';
     this.coffeeLeft = 0;
+    this.sensitivity = 1;
+    this.invertY = false;
+    this.jitterLeft = 0;
+    this.jitterTime = 0;
     this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
   }
 
@@ -60,12 +67,26 @@ class PlayerController {
     this.ctx.hud.setCoffee(this.coffeeLeft);
   }
 
+  applyCaffeineJitter(seconds) {
+    this.jitterLeft = Math.max(this.jitterLeft, seconds);
+  }
+
   getEyePosition(out) {
     return out.set(this.pos.x, this.eyeHeight + this.bob, this.pos.z);
   }
 
   getQuaternion(out) {
-    this.euler.set(this.pitch, this.yaw, 0, 'YXZ');
+    let pitch = this.pitch;
+    let yaw = this.yaw;
+    let roll = 0;
+    if (this.jitterLeft > 0) {
+      const k = Math.min(1, this.jitterLeft / 2);
+      const jt = this.jitterTime;
+      yaw += Math.sin(jt * 31) * 0.0032 * k;
+      pitch += Math.cos(jt * 27) * 0.0026 * k;
+      roll = Math.sin(jt * 23) * 0.0055 * k;
+    }
+    this.euler.set(pitch, yaw, roll, 'YXZ');
     return out.setFromEuler(this.euler);
   }
 
@@ -75,8 +96,10 @@ class PlayerController {
   }
 
   look(dx, dy) {
-    this.yaw -= dx * 0.0032;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0032, -1.3, 1.3);
+    const s = 0.0032 * this.sensitivity;
+    const ySign = this.invertY ? -1 : 1;
+    this.yaw -= dx * s;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * s * ySign, -1.3, 1.3);
   }
 
   teleport(zoneKey) {
@@ -116,6 +139,10 @@ class PlayerController {
       this.coffeeLeft = Math.max(0, this.coffeeLeft - dt);
       this.ctx.hud.setCoffee(this.coffeeLeft);
     }
+    if (this.jitterLeft > 0) {
+      this.jitterLeft = Math.max(0, this.jitterLeft - dt);
+      this.jitterTime += dt;
+    }
     const boost = this.coffeeLeft > 0 ? 1.35 : 1;
     const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 5.2 : 3.2) * boost;
     const sin = Math.sin(this.yaw);
@@ -139,7 +166,7 @@ class PlayerController {
       this.stepAccum += dt * moving;
       if (this.stepAccum > 1.6) {
         this.stepAccum = 0;
-        this.ctx.audio.step();
+        this.ctx.audio.step(this.zone);
       }
     } else {
       this.bob *= 1 - Math.min(1, dt * 8);
@@ -183,23 +210,32 @@ class PlayerController {
 
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.02;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1220);
+scene.fog = new THREE.Fog(0xdce6f2, 26, 64);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+pmrem.dispose();
+scene.environment = envMap;
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.02, 80);
 
-// Lighting: one hemisphere + one directional light, no shadow maps.
-const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x6d6458, 2.1);
+// Lighting: IBL reflections (RoomEnvironment) + hemisphere + warm sun key + cool opposite sky fill
+const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x6d6458, 1.45);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff4e6, 1.6);
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.35);
 sun.position.set(6, 12, 8);
 scene.add(sun);
+const fill = new THREE.DirectionalLight(0xd4eaff, 0.42);
+fill.position.set(-8, 9, -6);
+scene.add(fill);
 
 const ctx = {
   canvas,
@@ -211,6 +247,12 @@ const ctx = {
   state: { started: false, modalOpen: false, playerName: '', mode: 'guided' }
 };
 
+ctx.applyQuality = (high) => {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 1.75 : 1));
+  scene.environment = high ? envMap : null;
+  hemi.intensity = high ? 1.45 : 2.0;
+};
+
 ctx.world = buildWorld(scene);
 ctx.player = new PlayerController(ctx);
 ctx.hud = new Hud(ctx);
@@ -220,6 +262,8 @@ ctx.tickets = new TicketManager(ctx);
 ctx.phone = new PhoneUI(ctx);
 ctx.voice = new VoiceDirector(ctx);
 ctx.achievements = new Achievements(ctx);
+ctx.settings = new Settings(ctx);
+ctx.training = new TrainingCenter(ctx);
 
 ctx.toggleMute = () => {
   const muted = ctx.audio.toggleMute();
@@ -345,6 +389,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Tab') e.preventDefault();
   if (!state.started) {
     if (e.code === 'Escape' && hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
+    else if (e.code === 'Escape' && hud.isOpen('#settings-modal')) hud.closeModal('#settings-modal');
     return;
   }
 
@@ -352,14 +397,20 @@ window.addEventListener('keydown', (e) => {
     if (hud.isOpen('#terminal-modal')) hud.closeTerminal();
     else if (hud.isOpen('#tester-modal')) hud.closeCableTester();
     else if (hud.isOpen('#whiteboard-modal')) hud.closeModal('#whiteboard-modal');
+    else if (hud.isOpen('#settings-modal')) hud.closeModal('#settings-modal');
     else if (hud.isOpen('#help-modal')) hud.closeModal('#help-modal');
     else if (hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
+    else if (hud.isOpen('#final-modal')) hud.closeModal('#final-modal');
     else if (phone.isOpen) phone.toggle(false);
     else if (workbench.active) workbench.exit();
     return;
   }
   if (e.code === 'KeyH' && !hud.isOpen('#terminal-modal')) {
     hud.toggleHelp();
+    return;
+  }
+  if (e.code === 'KeyO' && !hud.isOpen('#terminal-modal')) {
+    ctx.settings.toggle();
     return;
   }
   if (state.modalOpen) return;
@@ -413,17 +464,11 @@ document.querySelectorAll('#mode-picker .mode-opt').forEach((btn) => {
   });
 });
 
-function clockIn(e) {
-  e.preventDefault();
-  const name = nameInput.value.trim().replace(/\s+/g, ' ');
-  if (!/^[\p{L}\p{N} ._'-]{2,24}$/u.test(name)) {
-    nameError.textContent = 'Please enter 2–24 letters or numbers.';
-    nameInput.focus();
-    return;
-  }
+function enterOffice(name, onReady) {
   localStorage.setItem(NAME_KEY, name);
   ctx.state.playerName = name;
   ctx.audio.init();
+  ctx.settings.applyAudio();
   ctx.audio.setZone('hub');
   ctx.world.setPlayerName(name);
   startModal.classList.remove('show');
@@ -433,13 +478,36 @@ function clockIn(e) {
   ctx.player.enabled = true;
   ctx.hud.show();
   ctx.hud.fade(() => ctx.player.applyToCamera(camera));
-  ctx.tickets.start(ctx.state.mode);
+  onReady();
   ctx.audio.chime();
   canvas.focus();
 }
 
+function clockIn(e) {
+  e.preventDefault();
+  const name = nameInput.value.trim().replace(/\s+/g, ' ');
+  if (!/^[\p{L}\p{N} ._'-]{2,24}$/u.test(name)) {
+    nameError.textContent = 'Please enter 2–24 letters or numbers.';
+    nameInput.focus();
+    return;
+  }
+  enterOffice(name, () => ctx.tickets.start(ctx.state.mode));
+}
+
 document.getElementById('start-form').addEventListener('submit', clockIn);
 document.getElementById('start-leaderboard').addEventListener('click', () => ctx.hud.showLeaderboard());
+const resumeBtn = document.getElementById('start-resume');
+const savedShift = ctx.tickets.getSavedShift();
+if (resumeBtn && savedShift) {
+  const doneCount = Object.keys(savedShift.resolved || {}).length;
+  resumeBtn.textContent = `↺ Resume Shift (${doneCount}/5 done · ${savedShift.playerName})`;
+  resumeBtn.classList.remove('hidden');
+  resumeBtn.addEventListener('click', () => {
+    const mode = savedShift.mode || 'guided';
+    ctx.state.mode = mode;
+    enterOffice(savedShift.playerName || nameInput.value.trim() || 'OJT', () => ctx.tickets.resumeSavedShift(savedShift));
+  });
+}
 nameInput.addEventListener('input', () => {
   nameError.textContent = '';
 });
@@ -453,7 +521,8 @@ const attractPos = new THREE.Vector3(-6, 1.7, -2.6);
 
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = document.hidden ? 0 : Math.min(rawDt, 0.05);
   const t = clock.elapsedTime;
 
   if (!ctx.state.started) {
@@ -466,14 +535,17 @@ function frame() {
     if (!ctx.state.modalOpen) ctx.player.update(dt);
     ctx.workbench.update(dt);
     if (!ctx.workbench.controllingCamera) ctx.player.applyToCamera(camera);
+    ctx.hud.setCompass(ctx.player, ctx.workbench.active ? null : ctx.tickets.activeWaypoint());
   }
 
   ctx.world.update(dt, t, camera.position);
-  ctx.tickets.update(dt);
+  if (dt > 0) ctx.tickets.update(dt);
   ctx.interactions.update(t);
   ctx.phone.update();
   ctx.voice.update();
+  ctx.training.update(dt, t);
   renderer.render(scene, camera);
+  ctx.training.afterRender();
 }
 
 document.getElementById('loading').classList.add('done');

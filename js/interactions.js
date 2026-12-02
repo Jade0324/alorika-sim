@@ -124,7 +124,7 @@ export class Interactions {
       this.lastCamQuat.copy(cam.quaternion);
       this.setHover(this.pick());
     }
-    this.refreshHoverVisuals();
+    this.refreshHoverVisuals(t);
   }
 
   setHover(hit) {
@@ -142,7 +142,7 @@ export class Interactions {
     }
   }
 
-  refreshHoverVisuals() {
+  refreshHoverVisuals(t = 0) {
     const hit = this.hovered;
     if (!hit) return;
     const { entry } = hit;
@@ -156,6 +156,10 @@ export class Interactions {
     }
     const tooFar = entry.mode !== 'workbench' && hit.distance > entry.range;
     const info = this.ctx.tickets.describe(entry);
+    if (this.outline.visible) {
+      this.outline.material.color.setHex(tooFar ? 0x8ea0ba : info.tone === 'warn' ? 0xffb020 : 0x35e0ff);
+      this.outline.material.opacity = 0.68 + 0.28 * Math.sin(t * 7);
+    }
     this.ctx.hud.showTooltip(this.pointerPx.x, this.pointerPx.y, info.title, tooFar ? 'Move closer to interact' : info.sub, tooFar ? 'far' : info.tone || 'ok');
     this.ctx.canvas.style.cursor = tooFar ? 'not-allowed' : 'pointer';
   }

@@ -45,20 +45,39 @@ All wall posters in `js/rooms.js` use `w = 0.75, h = 1.0` (exact `3:4` aspect ra
 
 ---
 
-## Remaining Procedural Textures (Ready for Batch 2 Drop-In)
+## Batch 2–4 Asset Inventory (`assets/textures/`)
 
-These textures continue using their procedural `<canvas>` implementations with zero changes or 404s. Their `assetTexture()` hooks are already wired in `js/textures.js`:
+Total disk footprint across **all 19 optimized JPEG textures** (Batches 1–4): **~2.27 MB** (zero 404s, every file verified valid JPEG under budget).
 
-| Asset Key | Function in `js/textures.js` | Target Aspect / Size | Notes |
+### New Surfaces, Signage, Windows & Posters (Batches 2–4)
+
+| Asset Key (`TEXTURE_ASSETS`) | File | Size | Placement / Usage |
 | :--- | :--- | :--- | :--- |
-| `poster:t568b` | `makePosterTexture('t568b')` | `3:4` (`768×1024`) | Exact T568B wire order (`1:W/O, 2:O, 3:W/G, 4:B, 5:W/B, 6:G, 7:W/Br, 8:Br`) — verify pinout visually if replacing with generated art |
-| `poster:ojt` | `makePosterTexture('ojt')` | `3:4` (`768×1024`) | "OJT OF THE MONTH" poster in Main Hallway |
-| `sign:hub` | `makeHubSignTexture()` | `16:5` (`1024×320`) | Backlit `alorıka · IT SUPPORT HUB` wall sign (`4.3m × 1.344m`) |
+| `surface:wall` | `assets/textures/wall-plaster.jpg` | `512×512` (11.5 KB) | Matte drywall stipple across all office walls (`M.wall`, `repeat: [6, 2]`) |
+| `surface:esd` | `assets/textures/esd-mat.jpg` | `1024×512` (74.2 KB) | ESD repair bench anti-static mat (`M.esdMat`, ruler grid & ESD mark) |
+| `surface:cardboard` | `assets/textures/crate-cardboard.jpg` | `512×512` (35.1 KB) | Corrugated kraft base composited under live shipping labels in `makeBoxTexture()` |
+| `window:skyline` | `assets/textures/window-skyline.jpg` | `1280×720` (221.4 KB) | 5 sunlit 3rd-floor corporate skyline windows (4 south Cubicle A/B + 1 east Hallway) |
+| `sign:hub` | `assets/textures/sign-it-hub.jpg` | `1024×320` (39.2 KB) | Backlit `alorıka · IT SUPPORT HUB` wall sign (`4.3m × 1.344m`) |
+| `sign:coffee` | `assets/textures/sign-coffee.jpg` | `1024×576` (62.8 KB) | Framed `IT FUEL STATION · KAPENG BARAKO · HYDRATION BAR` sign above coffee/water counter |
+| `poster:t568b` | `assets/textures/poster-t568b.jpg` | `768×1024` (153.4 KB) | Exact T568B wire order (`1..8` visually verified); centered behind RJ45 Crimping Station (`z = -6.8`) & Cubicle B |
+| `poster:pc-anatomy` | `assets/textures/poster-pc-anatomy.jpg` | `768×1024` (112.1 KB) | CPU / DDR4 RAM / GPU / NVMe / Motherboard / PSU diagram above SW PC Parts Lab (`x = 3.0`) |
+| `wallpaper:alorika` | `assets/textures/wallpaper-alorika.jpg` | `1024×576` (45.9 KB) | Composited asynchronously into `ScreenTexture` (`desktop` mode) with instant canvas fallback |
 
-**Dynamic / interactive textures that should stay procedural (`<canvas>`):**
-- `ScreenTexture` (glitch, noInternet, portal, desktop, boot, queue, terminal)
-- `LcdTexture` (switch front panel `ALK-SW01`)
-- `makeNameplateTexture()`, `makeLabelTexture()`, `makePortStripTexture()`, `makeWhiteboardTexture()` (dynamic player name / crisp small text)
+### New Procedural Textures & PBR Lighting (`js/textures.js`, `js/rooms.js`, `js/main.js`)
+
+- **PBR Environment Reflections (`RoomEnvironment`):** Generated once at startup via `THREE.PMREMGenerator` for realistic metallic/glass specular highlights on racks, aluminum mullions, brushed doorway frames, monitors, and desks (toggleable in Settings → `High-Quality Reflections`).
+- **Daylight & Lighting Polish:** Added opposite cool sky fill `DirectionalLight`, subtle atmospheric hallway fog, brushed aluminum ceiling troffer bezels with additive floor light pools, and warm daylight floor bounce decals (`makeSunPoolTexture()`) in front of all 5 skyline windows.
+- **Architectural & Living Office Textures (procedural Canvas2D, zero extra HTTP requests):**
+  - `WallClockTexture`: real-time local analog clocks in the Main Hallway and IT Support Hub.
+  - `makeServerMeshTexture()`: perforated dark anodized steel server cabinet front doors.
+  - `makeWalnutTexture()`: rich wood grain for lounge bench, coffee counter, and corkboard frame.
+  - `makeFloorDirTexture()`: dark-navy `ALORIKA · FLOOR 3 DIRECTORY` architectural plaque below the hallway clock.
+  - `makeCorkboardTexture()`: `FLOOR 3 IT ROSTER` pinboard with lab reminders and pastel sticky notes.
+
+**Dynamic / interactive textures that stay procedural (`<canvas>`):**
+- `ScreenTexture` (glitch, noInternet, portal, desktop, boot, queue, terminal, postError, postOk, dnsError)
+- `LcdTexture` (`ALK-SW01`), `OjtPosterTexture` (dynamic #1 leaderboard champion), `WallClockTexture`
+- `makeNameplateTexture()`, `makeLabelTexture()`, `makePortStripTexture()`, `makeWhiteboardTexture()`
 
 ---
 

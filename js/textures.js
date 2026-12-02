@@ -33,9 +33,18 @@ export const TEXTURE_ASSETS = {
   'surface:desk': 'assets/textures/desk-wood.jpg',
   'surface:fabric': 'assets/textures/partition-fabric.jpg',
   'surface:ceiling': 'assets/textures/ceiling-tile.jpg',
+  'surface:wall': 'assets/textures/wall-plaster.jpg',
+  'surface:esd': 'assets/textures/esd-mat.jpg',
+  'surface:cardboard': 'assets/textures/crate-cardboard.jpg',
+  'window:skyline': 'assets/textures/window-skyline.jpg',
+  'sign:hub': 'assets/textures/sign-it-hub.jpg',
+  'sign:coffee': 'assets/textures/sign-coffee.jpg',
   'poster:safety': 'assets/textures/poster-safety.jpg',
   'poster:osi': 'assets/textures/poster-osi.jpg',
-  'poster:values': 'assets/textures/poster-values.jpg'
+  'poster:values': 'assets/textures/poster-values.jpg',
+  'poster:t568b': 'assets/textures/poster-t568b.jpg',
+  'poster:pc-anatomy': 'assets/textures/poster-pc-anatomy.jpg',
+  'wallpaper:alorika': 'assets/textures/wallpaper-alorika.jpg'
 };
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
@@ -199,7 +208,49 @@ export function drawLogo(ctx, x, y, h, { light = true, wordmark = true } = {}) {
 /* Shared screen pieces                                                */
 /* ------------------------------------------------------------------ */
 
+const wallpaperState = { img: null, ready: false, listeners: [] };
+function loadWallpaper() {
+  if (wallpaperState.img || !TEXTURE_ASSETS['wallpaper:alorika']) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    wallpaperState.ready = true;
+    for (const fn of wallpaperState.listeners) fn();
+    wallpaperState.listeners.length = 0;
+  };
+  img.src = TEXTURE_ASSETS['wallpaper:alorika'];
+  wallpaperState.img = img;
+}
+
+const cardboardState = { img: null, ready: false, listeners: [] };
+function loadCardboard(onReady) {
+  if (cardboardState.ready) {
+    onReady(cardboardState.img);
+    return;
+  }
+  cardboardState.listeners.push(onReady);
+  if (cardboardState.img || !TEXTURE_ASSETS['surface:cardboard']) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => {
+    cardboardState.ready = true;
+    for (const fn of cardboardState.listeners) fn(img);
+    cardboardState.listeners.length = 0;
+  };
+  img.src = TEXTURE_ASSETS['surface:cardboard'];
+  cardboardState.img = img;
+}
+
 function drawWallpaper(ctx, w, h) {
+  loadWallpaper();
+  if (wallpaperState.ready && wallpaperState.img) {
+    ctx.drawImage(wallpaperState.img, 0, 0, w, h);
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    drawLogo(ctx, w * 0.3, h * 0.46, h * 0.2, { light: true });
+    ctx.restore();
+    return;
+  }
   const g = ctx.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, '#0a1d4f');
   g.addColorStop(0.55, '#1450d8');
@@ -760,6 +811,7 @@ export class ScreenTexture {
     this.dirty = true;
     this.onBootDone = null;
     this.bootDuration = 2.6;
+    if (!wallpaperState.ready) wallpaperState.listeners.push(() => { this.dirty = true; });
   }
 
   setMode(mode, { onDone = null, duration = 2.6 } = {}) {
@@ -1026,6 +1078,25 @@ export function makePosterTexture(kind) {
       ctx.fillStyle = '#6b7280';
       ctx.font = `14px ${FONT}`;
       ctx.fillText('Tip: a frayed jacket = replace, don’t tape!', 28, 488);
+    } else if (kind === 'pc-anatomy') {
+      ctx.fillStyle = '#0b1730';
+      ctx.fillRect(0, 0, 384, 512);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 28px ${FONT}`;
+      ctx.fillText('PC HARDWARE ANATOMY', 24, 52);
+      ctx.fillStyle = BRAND.teal;
+      ctx.font = `15px ${FONT}`;
+      ctx.fillText('CPU · DDR4 RAM · GPU · NVMe · PSU', 24, 80);
+      fillRound(ctx, 72, 120, 240, 290, 12, '#14332a');
+      ctx.strokeStyle = BRAND.teal;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(142, 170, 90, 90);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 18px ${FONT}`;
+      ctx.fillText('CPU', 168, 222);
+      ctx.fillStyle = '#9fb4dd';
+      ctx.font = `14px ${FONT}`;
+      ctx.fillText('Alorika IT · Hardware Training', 24, 484);
     } else {
       ctx.fillStyle = '#111827';
       ctx.fillRect(0, 0, 384, 512);
@@ -1398,11 +1469,168 @@ export function makeCeilingTexture(repeat = [20, 18]) {
   );
 }
 
-export function makeWallTexture(base = '#e8ecf1', repeat = [4, 1]) {
+/** Live real-time analog corporate wall clock texture. */
+export class WallClockTexture {
+  constructor() {
+    this.canvas = makeCanvas(256, 256);
+    this.ctx = this.canvas.getContext('2d');
+    this.texture = canvasTexture(this.canvas);
+    this.lastSec = -1;
+    this.update();
+  }
+
+  update() {
+    const now = new Date();
+    const sec = now.getSeconds();
+    if (sec === this.lastSec) return;
+    this.lastSec = sec;
+    const { ctx } = this;
+    const cx = 128;
+    const cy = 128;
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 122, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#1b2333';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    // hour ticks
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const major = i % 3 === 0;
+      ctx.strokeStyle = major ? '#0b1730' : '#64748b';
+      ctx.lineWidth = major ? 5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * (major ? 90 : 98), cy + Math.sin(a) * (major ? 90 : 98));
+      ctx.lineTo(cx + Math.cos(a) * 110, cy + Math.sin(a) * 110);
+      ctx.stroke();
+    }
+    ctx.fillStyle = BRAND.blue;
+    ctx.font = `800 16px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('alorika', cx, 86);
+
+    const min = now.getMinutes() + sec / 60;
+    const hr = (now.getHours() % 12) + min / 60;
+    const drawHand = (angle, len, width, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(angle) * len, cy + Math.sin(angle) * len);
+      ctx.stroke();
+    };
+    drawHand((hr / 12) * Math.PI * 2 - Math.PI / 2, 58, 7, '#0b1730');
+    drawHand((min / 60) * Math.PI * 2 - Math.PI / 2, 84, 5, '#1e293b');
+    drawHand((sec / 60) * Math.PI * 2 - Math.PI / 2, 92, 2.5, BRAND.orange);
+    ctx.fillStyle = BRAND.orange;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    this.texture.needsUpdate = true;
+  }
+}
+
+export function makeWallTexture(base = '#e8ecf1', repeat = [6, 2]) {
+  return assetTexture(
+    'surface:wall',
+    () => {
+      const c = makeCanvas(256, 256);
+      const ctx = c.getContext('2d');
+      noiseFill(ctx, 256, 256, base, 0.07, 21, 2);
+      return c;
+    },
+    { repeat }
+  );
+}
+
+export function makeEsdMatTexture() {
+  return assetTexture('surface:esd', () => {
+    const c = makeCanvas(512, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#267355';
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = 'rgba(220,255,245,0.22)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= 512; x += 24) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+    for (let y = 0; y <= 256; y += 24) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(235,255,248,0.85)';
+    ctx.font = `700 13px ${FONT}`;
+    ctx.fillText('ESD SAFE WORKSURFACE', 325, 240);
+    return c;
+  });
+}
+
+export function makeSkylineTexture() {
+  return assetTexture('window:skyline', () => {
+    const c = makeCanvas(512, 256);
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#6bb8ff');
+    g.addColorStop(0.65, '#cfe7ff');
+    g.addColorStop(1, '#8fb8d8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 256);
+    return c;
+  });
+}
+
+export function makeServerMeshTexture(repeat = [2, 6]) {
   const c = makeCanvas(256, 256);
   const ctx = c.getContext('2d');
-  noiseFill(ctx, 256, 256, base, 0.07, 21, 2);
+  ctx.fillStyle = '#1b2028';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#07090d';
+  for (let row = 0; row < 24; row++) {
+    const y = 6 + row * 10.6;
+    const off = (row % 2) * 5.3;
+    for (let col = 0; col < 24; col++) {
+      const x = 6 + col * 10.6 + off;
+      ctx.beginPath();
+      ctx.arc(x % 256, y, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 252);
   return canvasTexture(c, { repeat });
+}
+
+export function makeWalnutTexture(repeat = [2, 1]) {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  noiseFill(ctx, 256, 256, '#765438', 0.14, 41, 1.5);
+  const rand = mulberry32(43);
+  for (let i = 0; i < 64; i++) {
+    const y = rand() * 256;
+    ctx.strokeStyle = i % 2 ? 'rgba(42,24,10,0.22)' : 'rgba(165,124,84,0.14)';
+    ctx.lineWidth = 1 + rand() * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(85, y + (rand() - 0.5) * 10, 170, y + (rand() - 0.5) * 10, 256, y);
+    ctx.stroke();
+  }
+  return canvasTexture(c, { repeat });
+}
+
+export function makeLightPoolTexture() {
+  const c = makeCanvas(128, 128);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,250,240,0.22)');
+  g.addColorStop(0.55, 'rgba(220,238,255,0.08)');
+  g.addColorStop(1, 'rgba(220,238,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return canvasTexture(c, { anisotropy: 1 });
 }
 
 export function makeFabricTexture(base = '#56677e', repeat = [2, 1.5]) {
@@ -1489,15 +1717,249 @@ export function makeVentTexture() {
 export function makeBoxTexture(text) {
   const c = makeCanvas(256, 192);
   const ctx = c.getContext('2d');
+  const tex = canvasTexture(c);
+  const drawOverlay = () => {
+    // Packing tape seam
+    ctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
+    ctx.fillRect(0, 88, 256, 18);
+    ctx.fillStyle = 'rgba(255, 245, 225, 0.25)';
+    ctx.fillRect(0, 89, 256, 3);
+    // Crisp white shipping label + mini barcode
+    fillRound(ctx, 34, 24, 188, 56, 4, '#ffffff');
+    ctx.fillStyle = '#1450d8';
+    ctx.fillRect(34, 24, 8, 56);
+    ctx.fillStyle = '#111827';
+    ctx.font = `800 20px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 132, 46);
+    ctx.fillStyle = '#374151';
+    for (let bx = 62; bx < 194; bx += 6) {
+      ctx.fillRect(bx, 62, (bx * 7) % 3 === 0 ? 3 : 1.5, 11);
+    }
+    tex.needsUpdate = true;
+  };
   noiseFill(ctx, 256, 192, '#b88b57', 0.18, text.length * 13);
-  ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ctx.fillRect(0, 86, 256, 18);
+  drawOverlay();
+  loadCardboard((img) => {
+    ctx.drawImage(img, 0, 0, 256, 192);
+    drawOverlay();
+  });
+  return tex;
+}
+
+export function makeCoffeeSignTexture() {
+  return assetTexture('sign:coffee', () => {
+    const c = makeCanvas(512, 288);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1c1614';
+    ctx.fillRect(0, 0, 512, 288);
+    ctx.strokeStyle = BRAND.orange;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(14, 14, 484, 260);
+    ctx.strokeStyle = BRAND.teal;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(22, 22, 468, 244);
+    ctx.fillStyle = '#fff8ec';
+    ctx.font = `800 42px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('IT FUEL STATION', 256, 118);
+    ctx.fillStyle = '#ff9a3c';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillText('KAPENG BARAKO · HYDRATION BAR', 256, 168);
+    ctx.fillStyle = '#cbbba8';
+    ctx.font = `600 15px ${FONT}`;
+    ctx.fillText('ALORIKA FLOOR 3 LOUNGE', 256, 220);
+    return canvasTexture(c);
+  });
+}
+
+export function makeFloorDirTexture() {
+  const c = makeCanvas(1024, 512);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 1024, 512);
+  g.addColorStop(0, '#0b1730');
+  g.addColorStop(1, '#13254a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 1024, 512);
+  // brushed hairline sheen
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for (let y = 0; y < 512; y += 6) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1024, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(25, 194, 181, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(18, 18, 988, 476);
+
+  // Header
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(40, 30, 176, 46);
-  ctx.fillStyle = '#1f2937';
-  ctx.font = `700 22px ${FONT}`;
-  ctx.textAlign = 'center';
+  ctx.font = `800 44px ${FONT}`;
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 54);
+  ctx.textAlign = 'left';
+  ctx.fillText('ALORIKA  ·  FLOOR 3 DIRECTORY', 54, 78);
+  ctx.fillStyle = BRAND.teal;
+  ctx.fillRect(54, 114, 916, 4);
+
+  // Two-column directory cards
+  const card = (x, y, w, h, accent, arrow, title, sub) => {
+    fillRound(ctx, x, y, w, h, 14, 'rgba(255,255,255,0.06)');
+    ctx.fillStyle = accent;
+    ctx.fillRect(x, y + 14, 7, h - 28);
+    ctx.fillStyle = accent;
+    ctx.font = `800 30px ${FONT}`;
+    ctx.fillText(arrow, x + 24, y + 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 28px ${FONT}`;
+    ctx.fillText(title, x + 64, y + 44);
+    ctx.fillStyle = '#a8bee4';
+    ctx.font = `500 19px ${FONT}`;
+    ctx.fillText(sub, x + 24, y + 86);
+  };
+  card(54, 146, 444, 128, BRAND.teal, '◀', 'IT SUPPORT HUB', 'Sir Marco · OJT Desk · TV · Fuel Bar');
+  card(526, 146, 444, 128, BRAND.orange, '▶', 'EQUIPMENT ROOM', 'ALK-SW01 Rack · Spares · ESD & Labs');
+  card(54, 296, 444, 128, '#4d94ff', '▼', 'CUBICLE A · TELCO', 'Jessa (#101) · Ken (#105) · Care Floor');
+  card(526, 296, 444, 128, '#9b7bff', '▼', 'CUBICLE B · BILLING', 'Paolo (#102) · Billing & Escalations');
+
+  ctx.fillStyle = '#7b95c4';
+  ctx.font = `600 16px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('PRESS TAB FOR FAST-TRAVEL MAP  ·  O FOR SETTINGS  ·  H FOR HELP', 512, 464);
   return canvasTexture(c);
+}
+
+export function makeCorkboardTexture() {
+  const c = makeCanvas(768, 576);
+  const ctx = c.getContext('2d');
+  // Warm cork grain
+  noiseFill(ctx, 768, 576, '#b88652', 0.2, 41);
+  ctx.fillStyle = 'rgba(90, 52, 20, 0.14)';
+  for (let i = 0; i < 600; i++) {
+    const x = (i * 173) % 768;
+    const y = (i * 97) % 576;
+    ctx.fillRect(x, y, 4 + (i % 6), 2);
+  }
+  const pin = (x, y, col) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.arc(x + 2, y + 3, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(x - 2, y - 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // Roster sheet (left)
+  ctx.save();
+  ctx.translate(46, 46);
+  ctx.rotate(-0.02);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(6, 8, 286, 360);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 286, 360);
+  ctx.fillStyle = BRAND.blue;
+  ctx.fillRect(0, 0, 286, 48);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 20px ${FONT}`;
+  ctx.fillText('FLOOR 3 IT ROSTER', 18, 31);
+  ctx.fillStyle = '#1e293b';
+  ctx.font = `700 15px ${FONT}`;
+  const rows = [
+    ['Sir Marco', 'Senior Tech · Hub'],
+    ['OJT Trainee', 'Day 1 · Tickets'],
+    ['Jessa V.', 'Cubicle A · Telco'],
+    ['Ken B.', 'Cubicle A · Telco'],
+    ['Paolo R.', 'Cubicle B · Billing'],
+    ['Mika R.', 'Cubicle B · ESD'],
+    ['Grace M.', 'NOC · Switch Ops']
+  ];
+  rows.forEach(([who, role], i) => {
+    const ry = 76 + i * 38;
+    ctx.fillStyle = i % 2 === 0 ? '#eef3fb' : '#ffffff';
+    ctx.fillRect(14, ry - 18, 258, 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillText(who, 22, ry + 2);
+    ctx.fillStyle = '#475569';
+    ctx.font = `500 13px ${FONT}`;
+    ctx.fillText(role, 128, ry + 2);
+  });
+  pin(143, 12, '#e63946');
+  ctx.restore();
+
+  // IT Memo card (top right)
+  ctx.save();
+  ctx.translate(384, 52);
+  ctx.rotate(0.025);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(6, 8, 330, 210);
+  ctx.fillStyle = '#eff6ff';
+  ctx.fillRect(0, 0, 330, 210);
+  ctx.fillStyle = BRAND.teal;
+  ctx.fillRect(0, 0, 330, 10);
+  ctx.fillStyle = '#0b1730';
+  ctx.font = `800 20px ${FONT}`;
+  ctx.fillText('LAB BENCH REMINDER', 20, 44);
+  ctx.fillStyle = '#334155';
+  ctx.font = `600 15px ${FONT}`;
+  ctx.fillText('• Check T568B order before crimping', 20, 82);
+  ctx.fillText('• Ground ESD strap on RAM swaps', 20, 112);
+  ctx.fillText('• Tag all defective gear for RMA', 20, 142);
+  ctx.fillText('• Cold water clears espresso jitters!', 20, 172);
+  pin(165, 14, '#1450d8');
+  ctx.restore();
+
+  // Four pastel sticky notes
+  const sticky = (x, y, rot, bg, title, sub, pcol) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillRect(5, 7, 152, 134);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 152, 134);
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(0, 0, 152, 24);
+    ctx.fillStyle = '#1f2937';
+    ctx.font = `800 18px ${FONT}`;
+    ctx.fillText(title, 14, 58);
+    ctx.font = `600 14px ${FONT}`;
+    ctx.fillStyle = '#374151';
+    sub.split('\n').forEach((line, li) => ctx.fillText(line, 14, 86 + li * 19));
+    pin(76, 12, pcol);
+    ctx.restore();
+  };
+  sticky(382, 298, -0.04, '#fef08a', 'T568B', 'WO O WG B\nWB G WBr Br', '#ef4444');
+  sticky(564, 304, 0.05, '#a7f3d0', 'KPI GOAL', 'Zero mistakes\nS-Rank shift!', '#0ea5e9');
+  sticky(82, 424, 0.03, '#fed7aa', 'COFFEE ☕', 'Max 2 cups!\n(or hydrate)', '#f97316');
+  sticky(272, 422, -0.05, '#fbcfe8', 'PRINTER', 'Paper jam in\nhallway SE', '#8b5cf6');
+  return canvasTexture(c);
+}
+
+export function makeSunPoolTexture() {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(255, 245, 220, 0.85)');
+  g.addColorStop(0.55, 'rgba(255, 240, 205, 0.35)');
+  g.addColorStop(1, 'rgba(255, 240, 205, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(24, 0, 208, 256);
+  // Soften left/right edges
+  ctx.globalCompositeOperation = 'destination-in';
+  const h = ctx.createLinearGradient(0, 0, 256, 0);
+  h.addColorStop(0, 'rgba(0,0,0,0)');
+  h.addColorStop(0.18, 'rgba(0,0,0,1)');
+  h.addColorStop(0.82, 'rgba(0,0,0,1)');
+  h.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = h;
+  ctx.fillRect(0, 0, 256, 256);
+  return canvasTexture(c, { anisotropy: 1 });
 }

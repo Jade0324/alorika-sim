@@ -268,13 +268,16 @@ export class PhoneUI {
 
   renderHomeWidget(tickets) {
     const tracked = tickets.find((t) => t.tracked);
+    const resolved = tickets.filter((t) => t.status === 'resolved').length;
+    const combo = this.ctx.tickets?.combo || 0;
     const el = $('#home-widget');
     if (!tracked) {
-      el.innerHTML = `<div class="hw-kicker">ACTIVE TICKET</div><div class="hw-title">${tickets.every((t) => t.status === 'resolved') ? 'All tickets resolved 🎉' : 'None — open Tickets'}</div>`;
+      el.innerHTML = `<div class="hw-kicker">SHIFT PROGRESS · ${resolved}/${tickets.length}</div><div class="hw-title">${tickets.every((t) => t.status === 'resolved') ? 'All tickets resolved 🎉' : 'None — open Tickets'}</div>`;
       return;
     }
     const step = tracked.steps[tracked.step];
-    el.innerHTML = `<div class="hw-kicker">ACTIVE TICKET · #${tracked.id}</div><div class="hw-title">${escapeHtml(tracked.title)}</div><div class="hw-step">${escapeHtml(step ? step.label : 'Resolved')}</div>`;
+    const streakTag = combo >= 2 ? ` · 🔥 ${combo}x` : '';
+    el.innerHTML = `<div class="hw-kicker">ACTIVE TICKET · #${tracked.id} · ${resolved}/${tickets.length}${streakTag}</div><div class="hw-title">${escapeHtml(tracked.title)}</div><div class="hw-step">${escapeHtml(step ? step.label : 'Resolved')}</div>`;
   }
 
   /* ---------------- inventory ---------------- */
@@ -329,6 +332,9 @@ export class PhoneUI {
       <g class="map-poi"><circle cx="-9.95" cy="-7.6" r="0.45"/><text x="-9.95" y="-8.4" text-anchor="middle" class="map-small">Sir Marco</text></g>
       <g class="map-poi"><circle cx="0.75" cy="-4.4" r="0.45"/><text x="2.6" y="-4.1" text-anchor="middle" class="map-small">RMA</text></g>
       <g class="map-poi"><circle cx="0.6" cy="-7.6" r="0.45"/><text x="2.8" y="-7.3" text-anchor="middle" class="map-small">Spares</text></g>
+      <g class="map-poi" id="map-poi-tv" style="display:none"><circle cx="-0.4" cy="-4.3" r="0.42" fill="#35e0ff"/><text x="-1.9" y="-4.0" text-anchor="middle" class="map-small">TV</text></g>
+      <g class="map-poi" id="map-poi-crimp" style="display:none"><circle cx="9.9" cy="-6.8" r="0.42" fill="#35e0ff"/><text x="9.9" y="-7.6" text-anchor="middle" class="map-small">RJ45</text></g>
+      <g class="map-poi" id="map-poi-pcbuild" style="display:none"><circle cx="3.0" cy="-2.75" r="0.42" fill="#35e0ff"/><text x="3.0" y="-3.4" text-anchor="middle" class="map-small">PC Lab</text></g>
       ${markers}
       <g id="map-player"><circle r="0.7" class="pl-dot"/><path d="M0,-1.9 L0.85,-0.3 L-0.85,-0.3 Z" class="pl-dir"/></g>`;
     svg.querySelectorAll('.map-zone').forEach((g) =>
@@ -378,6 +384,13 @@ export class PhoneUI {
       el.style.display = '';
       el.setAttribute('class', `map-ticket ${t.status === 'resolved' ? 'resolved' : t.tracked ? 'tracked' : ''}`);
     }
+    // Reveal Claude's Training Center POIs dynamically when those stations are mounted
+    const tvPoi = document.getElementById('map-poi-tv');
+    if (tvPoi) tvPoi.style.display = this.ctx.training?.tv ? '' : 'none';
+    const crimpPoi = document.getElementById('map-poi-crimp');
+    if (crimpPoi) crimpPoi.style.display = this.ctx.world?.stations?.crimp ? '' : 'none';
+    const pcPoi = document.getElementById('map-poi-pcbuild');
+    if (pcPoi) pcPoi.style.display = this.ctx.world?.stations?.pcbuild ? '' : 'none';
   }
 
   update() {
@@ -429,6 +442,10 @@ export class Hud {
       inp.value = '';
       this.submitTerminal(val);
     });
+    $('#final-explore').addEventListener('click', () => {
+      this.closeModal('#final-modal');
+      this.toast('Free-roam active! Explore the office or try the Training Center stations.', 'info', 3400);
+    });
     $('#final-leaderboard').addEventListener('click', () => this.showLeaderboard());
     $('#final-next-wave').addEventListener('click', () => {
       this.closeModal('#final-modal');
@@ -442,6 +459,60 @@ export class Hud {
     $('#btn-fps').addEventListener('click', () => this.ctx.toggleFps());
     $('#btn-help').addEventListener('click', () => this.toggleHelp());
     $('#btn-mute').addEventListener('click', () => this.ctx.toggleMute());
+    this.initCompass();
+  }
+
+  initCompass() {
+    const track = $('#compass-track');
+    if (!track) return;
+    const labels = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+    const pxPerDeg = 2.4;
+    let html = '';
+    for (let deg = -180; deg <= 540; deg += 15) {
+      const norm = ((deg % 360) + 360) % 360;
+      const x = deg * pxPerDeg;
+      const lbl = labels[norm];
+      if (lbl) {
+        const cls = lbl.length === 1 ? (lbl === 'N' ? 'cardinal north' : 'cardinal') : '';
+        html += `<span class="compass-mark ${cls}" style="left:${x}px">${lbl}</span>`;
+      } else {
+        html += `<span class="compass-mark tick" style="left:${x}px"></span>`;
+      }
+    }
+    track.innerHTML = html;
+    this.compassTrack = track;
+    this.compassEl = $('#compass');
+    this.compassPip = $('#compass-pip');
+  }
+
+  setCompass(player, waypoint) {
+    if (!this.compassTrack || !this.compassEl) return;
+    const dim = this.ctx.workbench?.active || this.ctx.state.modalOpen;
+    this.compassEl.classList.toggle('dim', !!dim);
+    if (dim) return;
+    const pxPerDeg = 2.4;
+    const width = this.compassEl.clientWidth || 300;
+    const heading = (((-player.yaw * 180) / Math.PI) % 360 + 360) % 360;
+    const offset = width / 2 - heading * pxPerDeg;
+    this.compassTrack.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
+
+    if (!waypoint) {
+      this.compassPip.classList.add('hidden');
+      return;
+    }
+    const dx = waypoint.x - player.pos.x;
+    const dz = waypoint.z - player.pos.z;
+    if (Math.hypot(dx, dz) < 1.1) {
+      this.compassPip.classList.add('hidden');
+      return;
+    }
+    const bearing = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+    const rel = ((bearing - heading + 540) % 360) - 180;
+    const maxAngle = Math.min(58, (width / 2 - 14) / pxPerDeg);
+    const clamped = Math.max(-maxAngle, Math.min(maxAngle, rel));
+    this.compassPip.classList.remove('hidden');
+    this.compassPip.style.left = `${(width / 2 + clamped * pxPerDeg).toFixed(1)}px`;
+    this.compassPip.style.opacity = Math.abs(rel) > maxAngle ? '0.65' : '1';
   }
 
   show() {
@@ -539,6 +610,20 @@ export class Hud {
     }
     el.classList.remove('hidden');
     $('#coffee-timer').textContent = `${Math.ceil(secondsLeft)}s`;
+  }
+
+  setCombo(count) {
+    const el = $('#combo-pill');
+    if (!el) return;
+    if (!count || count < 2) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    $('#combo-count').textContent = `${count}x`;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
   }
 
   callout(text, tone = 'ok') {
@@ -658,7 +743,7 @@ export class Hud {
     clearInterval(this.testerTimer);
     $('#tester-label').textContent = cfg.label;
     const mkRow = (id) => {
-      $(id).innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="t-pin" data-p="${i}"><i></i><span>${i + 1}</span></div>`).join('');
+      $(id).innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="t-pin" data-p="${i}"><i></i><span>${i + 1}</span><em class="t-tag"></em></div>`).join('');
     };
     mkRow('#tester-tx');
     mkRow('#tester-rx');
@@ -683,7 +768,12 @@ export class Hud {
       }
       const state = cfg.pins[idx]; // 1=ok, 0=open, -1=short
       txPins[idx].classList.add('active', 'ok');
-      rxPins[idx].classList.add('active', state === 1 ? 'ok' : state === 0 ? 'open' : 'short');
+      const txTag = txPins[idx].querySelector('.t-tag');
+      if (txTag) txTag.textContent = 'TX';
+      const rxCls = state === 1 ? 'ok' : state === 0 ? 'open' : 'short';
+      rxPins[idx].classList.add('active', rxCls);
+      const rxTag = rxPins[idx].querySelector('.t-tag');
+      if (rxTag) rxTag.textContent = state === 1 ? 'OK' : state === 0 ? 'OPEN' : 'SHORT';
       this.ctx.audio.testerBeep(state === 1);
       idx += 1;
     }, 185);
@@ -861,6 +951,51 @@ export class Hud {
     $('#final-time').textContent = formatTime(stats.totalTime);
     $('#final-mistakes').textContent = String(stats.totalMistakes);
     this.updateFinalRank(stats);
+
+    const badge = $('#final-rank-badge');
+    if (badge) {
+      const avg = stats.tickets.length ? stats.totalScore / stats.tickets.length : 0;
+      if (avg >= 1200 && stats.totalMistakes === 0) {
+        badge.textContent = '★ ALORIKA LEGEND';
+        badge.className = 'final-rank-badge legend';
+      } else if (avg >= 1000) {
+        badge.textContent = '⚡ SENIOR TECH MATERIAL';
+        badge.className = 'final-rank-badge senior';
+      } else if (avg >= 800) {
+        badge.textContent = '✔ HELPDESK ACE';
+        badge.className = 'final-rank-badge';
+      } else {
+        badge.textContent = '📘 ROOKIE TRAINEE';
+        badge.className = 'final-rank-badge';
+      }
+    }
+
+    const achBox = $('#final-ach');
+    if (achBox) {
+      const unlocked = this.ctx.achievements?.unlocked;
+      if (unlocked && unlocked.size > 0) {
+        const labels = {
+          first: '🎉 First Day Jitters',
+          flawless: '💎 Flawless',
+          speed: '⚡ Speedrunner',
+          oops: '😅 Learning Experience',
+          shift: '🏆 Full Shift',
+          pro: '🧠 No Training Wheels',
+          coffee: '☕ Caffeine Overflow',
+          social: '🗣️ Office Socialite',
+          manual: '📋 Read the Manual',
+          explorer: '🧭 Explorer'
+        };
+        const chips = [...unlocked]
+          .map((id) => `<span class="final-ach-chip">${escapeHtml(labels[id] || `🏅 ${id}`)}</span>`)
+          .join('');
+        achBox.innerHTML = `<div class="final-ach-head">Achievements Unlocked (${unlocked.size}) · Press J anytime</div><div class="final-ach-list">${chips}</div>`;
+        achBox.classList.remove('hidden');
+      } else {
+        achBox.classList.add('hidden');
+      }
+    }
+
     $('#final-tickets').innerHTML = stats.tickets
       .map((t) => `<div class="ft-row"><span>#${t.id} ${escapeHtml(t.title)}</span><span>${formatTime(t.time)}</span><b data-grade="${t.score.grade}">${t.score.grade}</b><b>${t.score.total}</b></div>`)
       .join('');

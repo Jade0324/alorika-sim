@@ -156,51 +156,56 @@ function createMaterials() {
   // a texture-driven emissive term keeps the tiles reading as bright acoustic panels.
   const ceilingTex = TX.makeCeilingTexture([20, 18]);
   return {
-    wall: std(0xe4e8ee, 0.92),
-    accent: std(0x1450d8, 0.6),
-    baseboard: std(0x39404a, 0.7),
-    doorFrame: std(0x9aa3ad, 0.45, 0.45),
+    wall: std(0xffffff, 0.9, 0, { map: TX.makeWallTexture('#e6eaf0', [6, 2]) }),
+    accent: std(0x1450d8, 0.55, 0.08),
+    baseboard: std(0x39404a, 0.65, 0.1),
+    doorFrame: std(0xa4adb8, 0.35, 0.65),
     floorHub: std(0xffffff, 0.92, 0, { map: TX.makeCarpetTexture('#34465f', '#47607f', [10, 8], 'floor:hub') }),
     floorCub: std(0xffffff, 0.92, 0, { map: TX.makeCarpetTexture('#4b4f5c', '#5c6170', [10, 7], 'floor:cubicle') }),
-    floorEquip: std(0xffffff, 0.72, 0.12, { map: TX.makeRaisedFloorTexture([10, 8]) }),
-    floorHall: std(0xffffff, 0.55, 0, { map: TX.makeVinylTexture([10, 2.5]) }),
+    floorEquip: std(0xffffff, 0.68, 0.16, { map: TX.makeRaisedFloorTexture([10, 8]) }),
+    floorHall: std(0xffffff, 0.5, 0.04, { map: TX.makeVinylTexture([10, 2.5]) }),
     ceiling: std(0xffffff, 0.95, 0, { map: ceilingTex, emissive: 0xffffff, emissiveMap: ceilingTex, emissiveIntensity: 0.55 }),
-    lightPanel: new THREE.MeshBasicMaterial({ color: 0xf4f8ff }),
-    lightCool: new THREE.MeshBasicMaterial({ color: 0xd8f3ff }),
+    lightPanel: new THREE.MeshBasicMaterial({ color: 0xf7fbff }),
+    lightCool: new THREE.MeshBasicMaterial({ color: 0xdcf4ff }),
     ledStrip: new THREE.MeshBasicMaterial({ color: 0x19c2b5, toneMapped: false }),
-    deskTop: std(0xffffff, 0.52, 0.02, { map: TX.makeDeskWoodTexture() }),
-    deskFrame: std(0x2f343c, 0.45, 0.55),
+    deskTop: std(0xffffff, 0.5, 0.03, { map: TX.makeDeskWoodTexture() }),
+    deskFrame: std(0x2f343c, 0.38, 0.65),
     partition: std(0xffffff, 0.95, 0, { map: TX.makeFabricTexture('#5a6b82', [2, 1.5]) }),
-    partitionTrim: std(0xb3bbc6, 0.4, 0.5),
-    plasticDark: std(0x1b1f26, 0.45, 0.1),
-    plasticMid: std(0x2c323c, 0.5, 0.1),
-    plasticLight: std(0xd7dce3, 0.5),
-    metal: std(0xaab3bd, 0.35, 0.75),
-    metalDark: std(0x3b424c, 0.45, 0.6),
-    rack: std(0x1c2027, 0.5, 0.5),
+    partitionTrim: std(0xb8c0cb, 0.32, 0.68),
+    plasticDark: std(0x1b1f26, 0.42, 0.12),
+    plasticMid: std(0x2c323c, 0.48, 0.14),
+    plasticLight: std(0xd7dce3, 0.48, 0.05),
+    metal: std(0xb4bcc6, 0.28, 0.85),
+    metalDark: std(0x3b424c, 0.38, 0.72),
+    rack: std(0x1c2027, 0.42, 0.6),
+    serverMesh: std(0xffffff, 0.42, 0.62, { map: TX.makeServerMeshTexture([2, 6]) }),
     portBlack: std(0x050607, 0.8),
     chair: std(0x22272f, 0.8),
     chairMesh: std(0x2f3846, 0.9),
-    pot: std(0xe8e2d8, 0.8),
+    pot: std(0xe8e2d8, 0.75),
     leaf: std(0x3d8b4f, 0.7, 0, { flatShading: true }),
     leafDark: std(0x2c6b3a, 0.7, 0, { flatShading: true }),
     soil: std(0x4a3626, 1),
-    shelf: std(0x8d969f, 0.4, 0.7),
+    shelf: std(0x949ea8, 0.32, 0.8),
     cardboard: std(0xb88b57, 0.9),
-    binYellow: std(0xf2c230, 0.6),
-    glassDark: std(0x0f1620, 0.25, 0.4),
-    wood: std(0x8b6a4a, 0.6),
-    esdMat: std(0x2d7d5a, 0.9),
+    binYellow: std(0xf2c230, 0.55),
+    glassDark: std(0x0f1620, 0.18, 0.5),
+    windowGlass: std(0xdff2ff, 0.08, 0.15, { transparent: true, opacity: 0.14 }),
+    wood: std(0xffffff, 0.52, 0.05, { map: TX.makeWalnutTexture([2, 1]) }),
+    esdMat: std(0xffffff, 0.84, 0.02, { map: TX.makeEsdMatTexture() }),
     whiteboard: std(0xffffff, 0.3),
-    mug: std(0xff7a00, 0.4),
+    mug: std(0xff7a00, 0.35),
     paper: std(0xf5f5f0, 0.9),
     sofa: std(0x2b4a7a, 0.9),
-    red: std(0xd62828, 0.5),
-    copper: std(0xc77b3b, 0.4, 0.6),
-    cableBlack: std(0x16181c, 0.6),
-    cableGrey: std(0x9097a3, 0.6),
-    plugClear: std(0xdfe9f2, 0.2, 0.1, { transparent: true, opacity: 0.85 }),
-    water: std(0x7fc8ff, 0.1, 0.1, { transparent: true, opacity: 0.6 })
+    red: std(0xd62828, 0.45, 0.12),
+    blue: std(0x1f6bff, 0.45, 0.12),
+    copper: std(0xc77b3b, 0.32, 0.75),
+    cableBlack: std(0x16181c, 0.55),
+    cableGrey: std(0x9097a3, 0.55),
+    cableBlue: std(0x2f6bff, 0.48),
+    cableYellow: std(0xf2c230, 0.48),
+    plugClear: std(0xdfe9f2, 0.18, 0.12, { transparent: true, opacity: 0.85 }),
+    water: std(0x7fc8ff, 0.08, 0.12, { transparent: true, opacity: 0.62 })
   };
 }
 
@@ -209,6 +214,8 @@ function createMaterials() {
 /* ------------------------------------------------------------------ */
 
 const LED_HEX = { off: 0x15181d, green: 0x2ef07a, red: 0xff2e2e, amber: 0xffa51f, blue: 0x3b9cff, white: 0xffffff };
+const LED_HEX_CB = { off: 0x15181d, green: 0x00f0ff, red: 0xff3b9a, amber: 0xffe600, blue: 0x6ba6ff, white: 0xffffff };
+let colorBlindLeds = false;
 
 class Led {
   constructor(parent, pos, { size = 0.006, color = 'off', mode = 'solid', rate = 1.5, normal = Z_AXIS, glowTex }) {
@@ -228,18 +235,24 @@ class Led {
     this.set(color, mode, rate);
   }
 
+  refreshColor() {
+    const pal = colorBlindLeds ? LED_HEX_CB : LED_HEX;
+    this.hex = pal[this.color] ?? pal.off;
+    this.glow.material.color.setHex(this.hex);
+  }
+
   set(color, mode = 'solid', rate = 1.5) {
     this.color = color;
     this.mode = mode;
     this.rate = rate;
-    this.hex = LED_HEX[color] ?? LED_HEX.off;
-    this.glow.material.color.setHex(this.hex);
+    this.refreshColor();
   }
 
   update(t) {
     let on = this.color !== 'off';
     if (on && this.mode === 'blink') on = Math.sin(t * this.rate * Math.PI * 2 + this.phase) > 0;
     else if (on && this.mode === 'flicker') on = Math.sin(t * 23 + this.phase) + Math.sin(t * 37 + this.phase * 2) > -0.4;
+    else if (on && colorBlindLeds && this.color === 'red') on = Math.sin(t * 9 + this.phase) > -0.35;
     this.mat.color.setHex(on ? this.hex : LED_HEX.off);
     this.glow.visible = on;
   }
@@ -783,17 +796,109 @@ export function buildWorld(scene) {
     }
   }
 
-  // ceiling light panels
+  // ceiling light panels + brushed aluminum troffer bezels + soft floor light pools
   const lightSpots = [
     [-9, -9], [-3, -9], [-9, -5], [-3, -5],
     [-9, 4.5], [-3, 4.5], [-9, 8], [-3, 8],
     [3, 4.5], [9, 4.5], [3, 8], [9, 8],
     [-9, 0], [-3, 0], [3, 0], [9, 0]
   ];
-  for (const [x, z] of lightSpots) box(root, 1.2, 0.03, 0.6, M.lightPanel, x, 3.18, z);
-  for (const x of [2.5, 6, 9.5]) {
-    box(root, 0.18, 0.03, 7.5, M.lightCool, x, 3.18, -7);
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: TX.makeLightPoolTexture(),
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  for (const [x, z] of lightSpots) {
+    box(root, 1.26, 0.02, 0.66, M.metal, x, 3.19, z);
+    box(root, 1.18, 0.03, 0.58, M.lightPanel, x, 3.178, z);
+    const pool = noRaycast(keep(new THREE.Mesh(cachedGeo('lightPool', () => new THREE.PlaneGeometry(3.4, 2.8)), poolMat)));
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(x, 0.004, z);
+    root.add(pool);
   }
+  for (const x of [2.5, 6, 9.5]) {
+    box(root, 0.24, 0.02, 7.58, M.metal, x, 3.19, -7);
+    box(root, 0.18, 0.03, 7.5, M.lightCool, x, 3.178, -7);
+  }
+
+  // sunlit 3rd-floor corporate skyline windows (Cubicle A/B south wall + Hallway east end)
+  const skylineMat = texMat(TX.makeSkylineTexture(), { basic: true });
+  const buildWindow = (x, y, z, w, h, rotY, panes = 3) => {
+    const wg = new THREE.Group();
+    wg.position.set(x, y, z);
+    wg.rotation.y = rotY;
+    root.add(wg);
+    plane(wg, w - 0.12, h - 0.12, skylineMat, 0, 0, 0.01);
+    const glass = keep(plane(wg, w - 0.12, h - 0.12, M.windowGlass, 0, 0, 0.028));
+    noRaycast(glass);
+    // aluminum perimeter frame + sill + vertical mullions
+    box(wg, w, 0.06, 0.07, M.doorFrame, 0, h / 2, 0.025);
+    box(wg, w + 0.08, 0.07, 0.12, M.doorFrame, 0, -h / 2, 0.045);
+    box(wg, 0.06, h, 0.07, M.doorFrame, -w / 2, 0, 0.025);
+    box(wg, 0.06, h, 0.07, M.doorFrame, w / 2, 0, 0.025);
+    for (let i = 1; i < panes; i++) {
+      const mx = -w / 2 + (w * i) / panes;
+      box(wg, 0.04, h - 0.08, 0.055, M.doorFrame, mx, 0, 0.03);
+    }
+  };
+  buildWindow(-8.6, 2.15, 9.88, 4.6, 1.38, Math.PI, 3);
+  buildWindow(-3.4, 2.15, 9.88, 4.6, 1.38, Math.PI, 3);
+  buildWindow(3.4, 2.15, 9.88, 4.6, 1.38, Math.PI, 3);
+  buildWindow(8.6, 2.15, 9.88, 4.6, 1.38, Math.PI, 3);
+  buildWindow(11.88, 1.85, 0, 2.7, 1.55, -Math.PI / 2, 2);
+
+  // Soft warm daylight floor bounce pools in front of panoramic skyline windows
+  const sunPoolMat = new THREE.MeshBasicMaterial({
+    map: TX.makeSunPoolTexture(),
+    transparent: true,
+    opacity: 0.13,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const addSunPool = (x, z, w, d, rotY = 0) => {
+    const p = keep(new THREE.Mesh(cachedGeo(`sunp:${w}:${d}`, () => new THREE.PlaneGeometry(w, d)), sunPoolMat));
+    p.rotation.x = -Math.PI / 2;
+    p.rotation.z = rotY;
+    p.position.set(x, 0.004, z);
+    noRaycast(p);
+    root.add(p);
+  };
+  for (const wx of [-8.6, -3.4, 3.4, 8.6]) addSunPool(wx, 8.55, 4.3, 2.5, Math.PI);
+  addSunPool(10.55, 0, 2.6, 2.5, Math.PI / 2);
+
+  // Architectural brushed-aluminum doorway surrounds & floor threshold plates
+  const buildDoorTrim = (x, z) => {
+    // left & right jambs + top header lintel cleanly below hallway room signs (y=2.68)
+    box(root, 0.06, 2.4, 0.24, M.doorFrame, x - 0.97, 1.2, z);
+    box(root, 0.06, 2.4, 0.24, M.doorFrame, x + 0.97, 1.2, z);
+    box(root, 2.0, 0.07, 0.24, M.doorFrame, x, 2.41, z);
+    // brushed stainless threshold strip flush with floor
+    box(root, 1.94, 0.008, 0.24, M.metal, x, 0.004, z);
+  };
+  buildDoorTrim(-6, -2);
+  buildDoorTrim(6, -2);
+  buildDoorTrim(-6, 2);
+  buildDoorTrim(6, 2);
+
+  // live real-time analog wall clocks (Hallway + IT Support Hub)
+  const wallClock = new TX.WallClockTexture();
+  const clockMat = new THREE.MeshBasicMaterial({ map: wallClock.texture, toneMapped: false });
+  const mountClock = (x, y, z, rotY) => {
+    const cg = keep(new THREE.Group());
+    cg.position.set(x, y, z);
+    cg.rotation.y = rotY;
+    root.add(cg);
+    const rim = cyl(cg, 0.21, 0.21, 0.035, M.plasticDark, 0, 0, 0.018, 24);
+    rim.rotation.x = Math.PI / 2;
+    const face = new THREE.Mesh(cachedGeo('clockFace', () => new THREE.CircleGeometry(0.195, 24)), clockMat);
+    face.position.z = 0.037;
+    cg.add(face);
+  };
+  mountClock(0, 2.45, -1.89, 0);
+  mountClock(-11.89, 2.45, -7.6, Math.PI / 2);
 
   // door signs (hallway side)
   const doorSign = (title, sub, color, x, z, rotY) => {
@@ -818,6 +923,12 @@ export function buildWorld(scene) {
   keep(plane(root, 0.75, 1.0, texMat(ojtPoster.texture, { roughness: 0.65 }), -2.6, 1.6, -1.879, 0));
   poster('values', 2.6, 1.6, -1.885, 0);
   poster('osi', 0, 1.6, 1.885, Math.PI);
+  // Hallway Floor 3 Architectural Directory Plaque (centered under the live analog clock)
+  box(root, 1.29, 0.665, 0.025, M.doorFrame, 0, 1.56, -1.89);
+  plane(root, 1.25, 0.625, texMat(TX.makeFloorDirTexture(), { roughness: 0.4 }), 0, 1.56, -1.875, 0);
+  // Hallway Floor 3 Shift Notice Corkboard (south wall, balanced opposite Values poster)
+  box(root, 1.19, 0.89, 0.03, M.wood, 2.6, 1.6, 1.89);
+  plane(root, 1.12, 0.82, texMat(TX.makeCorkboardTexture(), { roughness: 0.88 }), 2.6, 1.6, 1.872, Math.PI);
   buildPlant(root, M, -11.4, 1.4);
   buildPlant(root, M, 11.4, -1.4);
   colliders.push({ minX: -11.7, maxX: -11.1, minZ: 1.1, maxZ: 1.7 }, { minX: 11.1, maxX: 11.7, minZ: -1.7, maxZ: -1.1 });
@@ -829,6 +940,21 @@ export function buildWorld(scene) {
   box(bench, 0.06, 0.42, 0.38, M.metalDark, -0.7, 0.21, 0);
   box(bench, 0.06, 0.42, 0.38, M.metalDark, 0.7, 0.21, 0);
   colliders.push({ minX: -3.45, maxX: -1.75, minZ: 1.3, maxZ: 1.9 });
+  // shared office multifunction printer (hallway south-east)
+  const printer = keep(new THREE.Group());
+  printer.position.set(9.4, 0, 1.48);
+  printer.rotation.y = Math.PI;
+  root.add(printer);
+  box(printer, 0.72, 0.68, 0.58, M.plasticLight, 0, 0.34, 0);
+  box(printer, 0.66, 0.14, 0.02, M.plasticMid, 0, 0.24, 0.295);
+  box(printer, 0.66, 0.14, 0.02, M.plasticMid, 0, 0.44, 0.295);
+  box(printer, 0.74, 0.18, 0.6, M.plasticDark, 0, 0.77, 0);
+  box(printer, 0.74, 0.04, 0.58, M.plasticLight, 0, 0.88, 0);
+  box(printer, 0.22, 0.06, 0.02, M.glassDark, 0.2, 0.78, 0.305).rotation.x = -0.35;
+  box(printer, 0.24, 0.02, 0.18, M.paper, -0.14, 0.69, 0.14);
+  addLed(printer, V(0.3, 0.8, 0.308), { size: 0.008, color: 'amber', mode: 'blink', rate: 1.2 });
+  register(printer, 'deco:printer', 'Floor 3 Shared Printer', { range: 3.0 });
+  colliders.push({ minX: 8.98, maxX: 9.82, minZ: 1.12, maxZ: 1.88 });
   // exit sign
   plane(root, 0.6, 0.2, texMat(TX.makeLabelTexture('EXIT →', { bg: '#0d7a3a', size: 34 }), { basic: true }), -11.885, 2.5, 0, Math.PI / 2);
 
@@ -848,7 +974,8 @@ export function buildWorld(scene) {
 
   poster('safety', -11.885, 1.6, -9.5, Math.PI / 2);
   poster('values', -11.885, 1.6, -5.2, Math.PI / 2);
-  poster('osi', -0.115, 1.6, -4.2, -Math.PI / 2);
+  // East wall z=-4.3 reserved for Claude's Wall-Mounted TV (COLLAB.md); mount OSI poster north of OJT desk
+  poster('osi', -0.115, 1.6, -10.2, -Math.PI / 2);
 
   // Marco's desk (monitor against the west wall)
   const marcoDesk = new THREE.Group();
@@ -929,9 +1056,19 @@ export function buildWorld(scene) {
   cyl(machine, 0.04, 0.035, 0.09, M.mug, 0.05, 0.985, -0.35, 12);
   addLed(machine, V(0.152, 1.32, -0.28), { size: 0.01, color: 'green', normal: V(1, 0, 0) });
   register(machine, 'deco:coffee', 'Coffee machine', { range: 3 });
-  // water dispenser
-  cyl(coffee, 0.14, 0.14, 0.38, M.water, 0, 1.13, 0.4, 16);
-  box(coffee, 0.3, 0.1, 0.3, M.plasticLight, 0, 0.97, 0.4);
+  // interactive cold water dispenser (with hot/cold taps & paper cup stack)
+  const waterCooler = keep(new THREE.Group());
+  waterCooler.position.set(0, 0, 0.4);
+  coffee.add(waterCooler);
+  cyl(waterCooler, 0.14, 0.14, 0.38, M.water, 0, 1.13, 0, 16);
+  box(waterCooler, 0.3, 0.14, 0.3, M.plasticLight, 0, 0.99, 0);
+  box(waterCooler, 0.025, 0.03, 0.03, M.red, 0.155, 0.99, -0.05);
+  box(waterCooler, 0.025, 0.03, 0.03, M.blue, 0.155, 0.99, 0.05);
+  cyl(waterCooler, 0.034, 0.028, 0.13, M.paper, 0.04, 1.005, 0.25, 10);
+  register(waterCooler, 'deco:water', 'Cold Water Dispenser', { range: 3 });
+  // Framed "IT FUEL STATION" pantry sign on west wall above the coffee & hydration counter
+  box(root, 0.025, 0.69, 1.19, M.plasticDark, -11.89, 1.72, -3.6);
+  plane(root, 1.15, 0.648, texMat(TX.makeCoffeeSignTexture(), { roughness: 0.55 }), -11.874, 1.72, -3.6, Math.PI / 2);
   solid(hitbox(coffee, 0.6, 0.9, 1.6, 0, 0.45, 0), true);
 
   buildPlant(root, M, -11.3, -11.3);
@@ -950,19 +1087,38 @@ export function buildWorld(scene) {
   colliders.push({ minX: -8.35, maxX: -6.45, minZ: -11.8, maxZ: -10.9 });
 
   /* ---------------- EQUIPMENT & SERVER ROOM ---------------- */
-  poster('t568b', 11.885, 1.6, -6.2, -Math.PI / 2);
+  // Center T568B poster right behind the reserved RJ45 Crimping Station (x=9.9, z=-6.8)
+  poster('t568b', 11.885, 1.65, -6.8, -Math.PI / 2);
   poster('safety', 11.885, 1.6, -3.8, -Math.PI / 2);
+  // PC Hardware Anatomy poster mounted above Claude's reserved South-West PC Disassembly bench
+  poster('pc-anatomy', 3.0, 1.85, -2.115, Math.PI);
+  // Overhead steel cable ladder trays running across the server racks & vertical cable drops
   box(root, 6.4, 0.08, 0.3, M.metalDark, 6, 2.55, -11.1);
   for (const x of [3.4, 8.6]) box(root, 0.05, 0.65, 0.05, M.metalDark, x, 2.9, -11.1);
+  for (const rx of [3.8, 4.92, 6, 7.08, 8.2]) {
+    cyl(root, 0.028, 0.028, 0.56, M.cableBlue, rx - 0.06, 2.27, -11.06, 8);
+    cyl(root, 0.02, 0.02, 0.56, M.cableYellow, rx + 0.05, 2.27, -11.06, 8);
+  }
+  box(root, 0.28, 0.06, 6.2, M.metalDark, 6, 2.75, -8.0);
+  for (let z = -10.8; z <= -5.2; z += 0.6) box(root, 0.26, 0.02, 0.03, M.metal, 6, 2.74, z);
+  // Fire extinguisher mounted beside the Equipment Room doorway
+  const ext = new THREE.Group();
+  ext.position.set(4.65, 0, -2.28);
+  root.add(ext);
+  cyl(ext, 0.085, 0.085, 0.46, M.red, 0, 0.26, 0, 14);
+  cyl(ext, 0.04, 0.085, 0.08, M.red, 0, 0.53, 0, 14);
+  cyl(ext, 0.025, 0.025, 0.08, M.metal, 0, 0.6, 0, 10);
+  box(ext, 0.11, 0.025, 0.025, M.plasticDark, 0.05, 0.63, 0);
+  colliders.push({ minX: 4.48, maxX: 4.82, minZ: -2.45, maxZ: -2.1 });
 
-  // decorative server cabinets
+  // decorative server cabinets (dark perforated anodized mesh doors)
   const ventMat = texMat(TX.makeVentTexture(), { roughness: 0.5 });
   for (const x of [3.8, 4.92, 7.08, 8.2]) {
     const cab = new THREE.Group();
     cab.position.set(x, 0, -11.0);
     root.add(cab);
     box(cab, 0.6, 2.0, 0.9, M.rack, 0, 1.0, 0);
-    plane(cab, 0.52, 1.8, ventMat, 0, 1.0, 0.452);
+    plane(cab, 0.52, 1.82, M.serverMesh, 0, 1.0, 0.452);
     for (let i = 0; i < 6; i++) {
       addLed(cab, V(-0.2, 0.4 + i * 0.25, 0.46), { size: 0.008, color: i % 3 === 0 ? 'blue' : 'green', mode: 'blink', rate: 0.6 + Math.random() * 2.5 });
     }
@@ -2071,16 +2227,56 @@ export function buildWorld(scene) {
     });
   }
 
+  /* ---------------- 3D confetti celebration pool ---------------- */
+  const confettiGeo = new THREE.PlaneGeometry(0.06, 0.032);
+  const confettiColors = [0x1450d8, 0x19c2b5, 0xff7a00, 0xffcf3f, 0x2ee87a];
+  const confettiPool = [];
+  for (let i = 0; i < 36; i++) {
+    const m = keep(new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: confettiColors[i % confettiColors.length], side: THREE.DoubleSide, toneMapped: false })));
+    m.visible = false;
+    noRaycast(m);
+    root.add(m);
+    confettiPool.push({ mesh: m, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 });
+  }
+  function spawnConfetti(origin) {
+    if (!origin) return;
+    for (const p of confettiPool) {
+      p.mesh.visible = true;
+      p.mesh.position.copy(origin);
+      const a = Math.random() * Math.PI * 2;
+      const spd = 0.6 + Math.random() * 1.4;
+      p.vel.set(Math.cos(a) * spd, 1.5 + Math.random() * 1.8, Math.sin(a) * spd);
+      p.spin.set((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      p.life = 1.6 + Math.random() * 0.9;
+    }
+  }
+
   /* ---------------- per-frame update ---------------- */
+  const extraUpdaters = [];
   const tmpV = new THREE.Vector3();
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   function update(dt, t, camPos) {
     updateTweens(dt);
+    wallClock.update();
     for (const led of leds) led.update(t);
     for (const h of hints.values()) h.update(t);
     for (const s of screens) s.update(t);
     if (stationBench.fanSpinning) cpuFan.rotation.y += dt * 18;
+    for (const p of confettiPool) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.mesh.visible = false;
+        continue;
+      }
+      p.vel.y -= 4.2 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += p.spin.x * dt;
+      p.mesh.rotation.y += p.spin.y * dt;
+      p.mesh.rotation.z += p.spin.z * dt;
+    }
+    for (const fn of extraUpdaters) fn(dt, t, camPos);
 
     for (const npc of npcs) {
       if (!npc.group.visible) continue;
@@ -2113,16 +2309,39 @@ export function buildWorld(scene) {
     }
   }
 
+  const stationsMap = { A: stationA, B: stationB, C: stationC, rack, bench: stationBench };
+
   return {
     root,
     colliders,
     interactables,
     hints,
     npcs,
-    stations: { A: stationA, B: stationB, C: stationC, rack, bench: stationBench },
+    materials: M,
+    stations: stationsMap,
     storage,
     poi,
     screens: { ojt: ojtScreen, marco2: marcoScreen2 },
+    // Clean extension hooks for parallel/add-on station modules (COLLAB.md)
+    register,
+    addHint,
+    addCollider(c) {
+      colliders.push(c);
+    },
+    addStation(key, stationDef) {
+      if (stationDef.group) stationDef.group.updateMatrixWorld(true);
+      if (stationDef.viewDefs && !stationDef.views) toWorldViews(stationDef);
+      stationsMap[key] = stationDef;
+      return stationDef;
+    },
+    addUpdater(fn) {
+      if (typeof fn === 'function') extraUpdaters.push(fn);
+    },
+    spawnConfetti,
+    setColorBlind(on) {
+      colorBlindLeds = !!on;
+      for (const led of leds) led.refreshColor();
+    },
     setHints(ids) {
       const on = new Set(ids);
       for (const [id, h] of hints) h.group.visible = on.has(id);

@@ -63,9 +63,18 @@
       </div>
     </div>
 
+    <div id="compass" class="compass" aria-hidden="true">
+      <div class="compass-track" id="compass-track"></div>
+      <div class="compass-pip hidden" id="compass-pip"></div>
+      <div class="compass-center"></div>
+    </div>
+
     <div class="top-right">
       <button id="btn-fps" class="round-btn" title="FPS Mouse Look (F)" aria-label="Toggle FPS mouse look" aria-pressed="false">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="#fff"/></svg>
+      </button>
+      <button id="btn-settings" class="round-btn" title="Settings (O)" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
       <button id="btn-help" class="round-btn" title="Help (H)" aria-label="Help">?</button>
       <button id="btn-mute" class="round-btn" title="Mute (M)" aria-label="Toggle sound" aria-pressed="false">
@@ -77,6 +86,7 @@
     <div id="crosshair" class="crosshair" aria-hidden="true"></div>
     <div id="callouts" class="callouts" aria-live="polite"></div>
     <div id="status-pills" class="status-pills">
+      <div id="combo-pill" class="status-pill combo hidden">&#128293; <b id="combo-count">2x</b> Clean Streak</div>
       <div id="coffee-pill" class="status-pill coffee hidden">&#9749; Espresso Boost <b id="coffee-timer">30s</b></div>
       <div id="carry-pill" class="status-pill carry hidden"></div>
     </div>
@@ -107,6 +117,7 @@
       <span><kbd>Drag</kbd> / <kbd>F</kbd> look</span>
       <span><kbd>Click</kbd> interact</span>
       <span><kbd>TAB</kbd> phone</span>
+      <span><kbd>O</kbd> settings</span>
       <span><kbd>H</kbd> help</span>
     </div>
   </div>
@@ -259,6 +270,7 @@
       </form>
       <div class="start-actions">
         <button id="start-leaderboard" class="btn ghost" type="button">&#127942; Leaderboard</button>
+        <button id="start-resume" class="btn accent hidden" type="button">&#8634; Resume Shift</button>
       </div>
       <div class="start-controls">
         <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Walk (<kbd>Shift</kbd> run)</span></div>
@@ -311,6 +323,7 @@
       <div class="sum-kicker" id="final-kicker">SHIFT COMPLETE</div>
       <h2>Outstanding work, <span id="final-name"></span>!</h2>
       <p class="card-sub" id="final-sub">All tickets resolved. Here&rsquo;s your OJT performance report.</p>
+      <div id="final-rank-badge" class="final-rank-badge"></div>
       <div class="final-score"><span id="final-score">0</span><small>total points</small></div>
       <div class="final-stats">
         <div><small>Total time</small><b id="final-time">00:00</b></div>
@@ -318,11 +331,13 @@
         <div><small>Rank</small><b id="final-rank">&mdash;</b></div>
       </div>
       <div id="final-tickets" class="final-tickets"></div>
+      <div id="final-ach" class="final-ach hidden"></div>
       <div class="final-actions">
-        <button id="final-leaderboard" class="btn ghost">&#127942; Leaderboard</button>
-        <button id="final-next-wave" class="btn accent hidden">Next Shift Wave &rarr;</button>
-        <button id="final-shift" class="btn accent">Live Shift Mode &rarr;</button>
-        <button id="final-restart" class="btn primary">New Shift</button>
+        <button id="final-explore" class="btn ghost" type="button">Explore Office</button>
+        <button id="final-leaderboard" class="btn ghost" type="button">&#127942; Leaderboard</button>
+        <button id="final-next-wave" class="btn accent hidden" type="button">Next Shift Wave &rarr;</button>
+        <button id="final-shift" class="btn accent" type="button">Live Shift Mode &rarr;</button>
+        <button id="final-restart" class="btn primary" type="button">New Shift</button>
       </div>
     </div>
   </div>
@@ -410,7 +425,7 @@
             <li><kbd>TAB</kbd> / <kbd>P</kbd> &mdash; smartphone (tickets, chat replies, fast travel)</li>
             <li><kbd>V</kbd>, <kbd>1</kbd>/<kbd>2</kbd> &mdash; switch workbench view</li>
             <li><kbd>ESC</kbd> &mdash; close tool / phone / exit workbench</li>
-            <li><kbd>M</kbd> mute &middot; <kbd>H</kbd> this help</li>
+            <li><kbd>M</kbd> mute &middot; <kbd>O</kbd> settings &middot; <kbd>H</kbd> this help</li>
           </ul>
         </section>
         <section>
@@ -419,12 +434,73 @@
             <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves.</li>
             <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points.</li>
             <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Marco in Chat if you need a hint).</li>
-            <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost.</li>
-            <li>Every mistake costs 125 points. Beat #1 to claim the hallway <b>OJT of the Month</b> poster!</li>
+            <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost (just don&rsquo;t overdo it!).</li>
+            <li>Every mistake costs 125 points. Chain clean steps for a <b>Streak Bonus</b> and claim the hallway <b>OJT of the Month</b> poster!</li>
           </ul>
         </section>
       </div>
       <button id="help-close" class="btn primary">Got it</button>
+    </div>
+  </div>
+
+  <!-- Settings & Accessibility Modal -->
+  <div id="settings-modal" class="modal">
+    <div class="card settings-card">
+      <div class="card-head">
+        <h2>&#9881; Settings &amp; Assist</h2>
+        <span class="tester-badge">PREFERENCES</span>
+      </div>
+      <p class="card-sub">Saved automatically to this browser.</p>
+
+      <div class="set-section">
+        <h4>Audio Channels</h4>
+        <label class="set-row">
+          <span>Master Volume</span>
+          <input id="set-master" type="range" min="0" max="1" step="0.05" value="0.9">
+          <b id="set-master-val">90%</b>
+        </label>
+        <label class="set-row">
+          <span>Sound Effects</span>
+          <input id="set-sfx" type="range" min="0" max="1" step="0.05" value="0.85">
+          <b id="set-sfx-val">85%</b>
+        </label>
+        <label class="set-row">
+          <span>Office Ambience</span>
+          <input id="set-ambience" type="range" min="0" max="1" step="0.05" value="0.65">
+          <b id="set-ambience-val">65%</b>
+        </label>
+        <label class="set-row">
+          <span>NPC Voices &amp; TV</span>
+          <input id="set-voice" type="range" min="0" max="1" step="0.05" value="1">
+          <b id="set-voice-val">100%</b>
+        </label>
+      </div>
+
+      <div class="set-section">
+        <h4>Controls &amp; Accessibility</h4>
+        <label class="set-row">
+          <span>Mouse Sensitivity</span>
+          <input id="set-sens" type="range" min="0.5" max="2" step="0.05" value="1">
+          <b id="set-sens-val">1&times;</b>
+        </label>
+        <label class="set-toggle">
+          <div><b>Invert Y-Axis Look</b><small>Flip vertical mouse look direction</small></div>
+          <input id="set-invert" type="checkbox">
+        </label>
+        <label class="set-toggle">
+          <div><b>Color-Blind LED Assist</b><small>Blue/orange high-contrast 3D LEDs &amp; labeled Cable Tester pins</small></div>
+          <input id="set-cb" type="checkbox">
+        </label>
+        <label class="set-toggle">
+          <div><b>High-Quality Reflections (PBR)</b><small>Environment reflections &amp; sharper display scaling</small></div>
+          <input id="set-quality" type="checkbox" checked>
+        </label>
+      </div>
+
+      <div class="tester-actions">
+        <button id="set-reset" class="btn ghost" type="button">Reset Defaults</button>
+        <button id="set-close" class="btn primary" type="button">Done</button>
+      </div>
     </div>
   </div>
 

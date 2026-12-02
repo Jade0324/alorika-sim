@@ -95,7 +95,7 @@ kbd {
 /* ---------------- objective card ---------------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #hud > * { pointer-events: auto; }
-#hud .tooltip, #hud .wb-vignette, #hud .mistake-vignette, #hud .toasts, #hud .controls-hint, #hud .countdown, #hud .crosshair, #hud .callouts, #hud .status-pills { pointer-events: none; }
+#hud .tooltip, #hud .wb-vignette, #hud .mistake-vignette, #hud .toasts, #hud .controls-hint, #hud .countdown, #hud .crosshair, #hud .callouts, #hud .status-pills, #hud .compass { pointer-events: none; }
 
 .objective-card {
   position: absolute;
@@ -169,7 +169,7 @@ kbd {
 .tooltip[data-tone="warn"] .tt-sub { color: var(--warn); }
 
 /* ---------------- toasts ---------------- */
-.toasts { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 60vw); }
+.toasts { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 60vw); }
 .toast {
   padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; text-align: center;
   background: var(--glass-2); border: 1px solid var(--line); box-shadow: var(--shadow);
@@ -259,7 +259,7 @@ kbd {
 .modal.show { opacity: 1; visibility: visible; }
 .modal .card, .modal .start-card { transform: translateY(16px) scale(0.98); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.1); }
 .modal.show .card, .modal.show .start-card { transform: none; }
-#leaderboard-modal, #help-modal, #whiteboard-modal, #tester-modal, #terminal-modal { z-index: 80; }
+#leaderboard-modal, #help-modal, #whiteboard-modal, #tester-modal, #terminal-modal, #settings-modal { z-index: 80; }
 
 .card {
   width: min(520px, 100%); max-height: calc(100vh - 40px); overflow: auto;
@@ -373,8 +373,8 @@ kbd {
 .ft-row { display: grid; grid-template-columns: 1fr auto 34px 56px; gap: 10px; align-items: center; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 14px; }
 .ft-row b[data-grade] { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; }
 .ft-row b:last-child { text-align: right; }
-.final-actions { display: flex; gap: 10px; margin-top: 18px; }
-.final-actions .btn { flex: 1; }
+.final-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.final-actions .btn { flex: 1 1 130px; }
 
 /* ---------------- help ---------------- */
 .help-card { width: min(720px, 100%); }
@@ -570,4 +570,124 @@ kbd {
 .wb-rules code {
   padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.08);
   font-family: Consolas, monospace; font-size: 12.5px; color: #8fe9ff;
+}
+
+/* ---------------- Top Compass Strip ---------------- */
+.compass {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  width: min(300px, 40vw); height: 28px; border-radius: 999px; overflow: hidden;
+  background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  transition: opacity 0.25s ease;
+}
+.compass.dim, body.lab-mode .compass { opacity: 0; }
+.compass-track {
+  position: absolute; top: 0; left: 0; height: 100%;
+  display: flex; align-items: center; will-change: transform;
+}
+.compass-mark {
+  position: absolute; top: 50%; transform: translate(-50%, -50%);
+  font: 800 11px/1 var(--font); letter-spacing: 0.6px; color: rgba(205, 222, 255, 0.62);
+  white-space: nowrap;
+}
+.compass-mark.cardinal { font-size: 12px; color: #ffffff; }
+.compass-mark.north { color: var(--teal); }
+.compass-mark.tick { width: 1px; height: 6px; background: rgba(160, 190, 255, 0.25); }
+.compass-center {
+  position: absolute; left: 50%; top: 0; width: 2px; height: 6px; margin-left: -1px;
+  background: var(--teal); border-radius: 0 0 2px 2px;
+}
+.compass-pip {
+  position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%; background: var(--orange);
+  border: 2px solid #fff; box-shadow: 0 0 10px var(--orange);
+  transition: opacity 0.15s;
+}
+
+/* ---------------- Combo Streak Pill ---------------- */
+.status-pill.combo {
+  border-color: rgba(255, 138, 0, 0.72);
+  background: linear-gradient(135deg, rgba(255, 122, 0, 0.24), rgba(20, 33, 64, 0.9));
+  color: #ffe0a3;
+}
+.status-pill.combo b { color: #ffcf3f; font-size: 14px; margin: 0 2px; }
+.status-pill.combo.pop { animation: comboPop 0.35s ease; }
+@keyframes comboPop { 0% { transform: scale(1.16); } 100% { transform: scale(1); } }
+
+/* ---------------- Tooltip Polish ---------------- */
+.tooltip.show { animation: ttPulse 2.4s ease-in-out infinite; }
+@keyframes ttPulse {
+  0%, 100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 0 rgba(53, 224, 255, 0.2); }
+  50% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px 1px rgba(53, 224, 255, 0.24); }
+}
+
+/* ---------------- Final Report Rank & Achievements ---------------- */
+.final-rank-badge {
+  display: inline-block; margin: 2px 0 10px; padding: 5px 14px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase;
+  background: rgba(25, 194, 181, 0.16); color: var(--teal); border: 1px solid rgba(25, 194, 181, 0.45);
+}
+.final-rank-badge.legend {
+  background: linear-gradient(135deg, rgba(255, 207, 63, 0.26), rgba(255, 122, 0, 0.22));
+  color: #ffcf3f; border-color: rgba(255, 207, 63, 0.65);
+}
+.final-rank-badge.senior {
+  background: rgba(46, 232, 122, 0.16); color: var(--ok); border-color: rgba(46, 232, 122, 0.45);
+}
+.final-ach {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px; text-align: left;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(160, 190, 255, 0.14);
+}
+.final-ach-head {
+  font-size: 10px; letter-spacing: 1.4px; font-weight: 800; color: var(--muted);
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.final-ach-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.final-ach-chip {
+  font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: rgba(25, 194, 181, 0.14); color: #b2fff8; border: 1px solid rgba(25, 194, 181, 0.35);
+}
+
+/* ---------------- Settings Modal ---------------- */
+.settings-card { width: min(490px, 100%); }
+.set-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.set-section:first-of-type { margin-top: 4px; }
+.set-section h4 {
+  margin: 0 0 10px; font-size: 11px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--teal);
+}
+.set-row {
+  display: grid; grid-template-columns: 145px 1fr 48px; align-items: center; gap: 12px;
+  margin-bottom: 10px; font-size: 13.5px; color: #dbe6ff;
+}
+.set-row input[type="range"] { width: 100%; accent-color: var(--teal); cursor: pointer; }
+.set-row b { text-align: right; font-variant-numeric: tabular-nums; color: #8fe9ff; font-size: 13px; }
+.set-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 12px; margin-bottom: 8px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(160, 190, 255, 0.12);
+  cursor: pointer;
+}
+.set-toggle:hover { background: rgba(255, 255, 255, 0.07); }
+.set-toggle b { display: block; font-size: 13.5px; color: #fff; }
+.set-toggle small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.set-toggle input[type="checkbox"] {
+  width: 19px; height: 19px; accent-color: var(--teal); flex: none; cursor: pointer;
+}
+
+/* ---------------- Color-Blind Assist Mode ---------------- */
+body.cb-mode .t-pin.ok i { background: #2f9bff; box-shadow: 0 0 12px #2f9bff; border-color: #b4dcff; }
+body.cb-mode .t-pin.short i { background: #ff8c1a; box-shadow: 0 0 12px #ff8c1a; border-color: #ffd3a6; }
+.t-pin .t-tag { display: none; font-size: 9px; font-weight: 800; letter-spacing: 0.3px; }
+body.cb-mode .t-pin .t-tag { display: block; }
+body.cb-mode .t-pin.ok .t-tag { color: #7ac4ff; }
+body.cb-mode .t-pin.open .t-tag { color: #9fb0d0; }
+body.cb-mode .t-pin.short .t-tag { color: #ffb366; }
+
+@media (max-width: 900px) {
+  .compass { display: none; }
+  .toasts { top: 18px; }
 }

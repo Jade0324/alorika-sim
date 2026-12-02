@@ -16,6 +16,7 @@ export class AudioEngine {
     this.humGain = null;
     this.noiseBuffer = null;
     this.muted = localStorage.getItem(MUTE_KEY) === '1';
+    this.volumes = { master: 0.9, sfx: 0.8, ambience: 0.5 };
     this.lastStep = 0;
   }
 
@@ -32,12 +33,12 @@ export class AudioEngine {
     comp.threshold.value = -16;
     comp.ratio.value = 4;
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.9;
+    this.master.gain.value = this.muted ? 0 : this.volumes.master;
     this.master.connect(comp);
     comp.connect(this.ctx.destination);
 
     this.sfx = this.ctx.createGain();
-    this.sfx.gain.value = 0.8;
+    this.sfx.gain.value = this.volumes.sfx;
     this.sfx.connect(this.master);
 
     this.noiseBuffer = this.makeNoiseBuffer(2);
@@ -65,7 +66,7 @@ export class AudioEngine {
   startAmbience() {
     const c = this.ctx;
     this.ambience = c.createGain();
-    this.ambience.gain.value = 0.5;
+    this.ambience.gain.value = this.volumes.ambience;
     this.ambience.connect(this.master);
 
     // HVAC / office room tone
@@ -125,7 +126,29 @@ export class AudioEngine {
     if (this.master) {
       const now = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setTargetAtTime(muted ? 0 : 0.9, now, 0.05);
+      this.master.gain.setTargetAtTime(muted ? 0 : this.volumes.master, now, 0.05);
+    }
+  }
+
+  /** Updates per-channel gain levels (0..1 inputs) from the Settings panel. */
+  setVolumes({ master = null, sfx = null, ambience = null } = {}) {
+    const clamp01 = (v) => Math.max(0, Math.min(1, Number(v)));
+    if (master != null) this.volumes.master = clamp01(master) * 0.95;
+    if (sfx != null) this.volumes.sfx = clamp01(sfx);
+    if (ambience != null) this.volumes.ambience = clamp01(ambience) * 0.75;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.master && !this.muted) {
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setTargetAtTime(this.volumes.master, now, 0.04);
+    }
+    if (this.sfx) {
+      this.sfx.gain.cancelScheduledValues(now);
+      this.sfx.gain.setTargetAtTime(this.volumes.sfx, now, 0.04);
+    }
+    if (this.ambience) {
+      this.ambience.gain.cancelScheduledValues(now);
+      this.ambience.gain.setTargetAtTime(this.volumes.ambience, now, 0.06);
     }
   }
 
@@ -237,11 +260,23 @@ export class AudioEngine {
     this.noise({ dur: 0.55, gain: 0.25, type: 'bandpass', freq: 400, freqEnd: 3200, q: 0.8, attack: 0.2 });
   }
 
-  step() {
+  step(zone = 'hub') {
     const now = performance.now();
     if (now - this.lastStep < 120) return;
     this.lastStep = now;
-    this.noise({ dur: 0.07, gain: 0.07, type: 'lowpass', freq: 380 });
+    const jitter = 0.9 + Math.random() * 0.2;
+    if (zone === 'equipment') {
+      // hollow metallic raised-floor tile clack
+      this.noise({ dur: 0.05, gain: 0.085, type: 'bandpass', freq: 1350 * jitter, q: 1.8 });
+      this.tone({ type: 'triangle', freq: 195 * jitter, freqEnd: 105, dur: 0.055, gain: 0.05 });
+    } else if (zone === 'hallway') {
+      // crisp wood-vinyl plank heel tap
+      this.noise({ dur: 0.05, gain: 0.075, type: 'bandpass', freq: 940 * jitter, q: 1.2 });
+      this.tone({ type: 'sine', freq: 230 * jitter, freqEnd: 120, dur: 0.045, gain: 0.04 });
+    } else {
+      // soft corporate carpet thud
+      this.noise({ dur: 0.07, gain: 0.065, type: 'lowpass', freq: 360 * jitter });
+    }
   }
 
   powerDown() {
@@ -325,5 +360,27 @@ export class AudioEngine {
   testerBeep(ok = true) {
     if (ok) this.tone({ type: 'sine', freq: 1680, dur: 0.055, gain: 0.09, release: 0.04 });
     else this.tone({ type: 'sawtooth', freq: 240, dur: 0.11, gain: 0.1, filter: { freq: 700 } });
+  }
+
+  comboChime(level = 2) {
+    const scale = [587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+    const f = scale[Math.min(scale.length - 1, Math.max(0, level - 2))];
+    this.tone({ type: 'triangle', freq: f, dur: 0.14, gain: 0.11, release: 0.1 });
+    this.tone({ type: 'sine', freq: f * 1.5, start: 0.06, dur: 0.22, gain: 0.09, release: 0.18 });
+  }
+
+  printerJam() {
+    // mechanical stepper whir + paper crunch + office error beep
+    this.tone({ type: 'sawtooth', freq: 210, freqEnd: 155, dur: 0.22, gain: 0.08, filter: { freq: 750 } });
+    this.noise({ start: 0.18, dur: 0.16, gain: 0.22, type: 'bandpass', freq: 1800, freqEnd: 850, q: 1.4 });
+    this.tone({ type: 'square', freq: 520, start: 0.38, dur: 0.11, gain: 0.07, filter: { freq: 1800 } });
+    this.tone({ type: 'square', freq: 392, start: 0.52, dur: 0.18, gain: 0.07, filter: { freq: 1600 } });
+  }
+
+  waterPour() {
+    // refreshing water cooler pour + two bubbly jug glugs
+    this.noise({ dur: 0.34, gain: 0.14, type: 'bandpass', freq: 1400, freqEnd: 2400, q: 2.2, attack: 0.04 });
+    this.tone({ type: 'sine', freq: 260, freqEnd: 480, start: 0.08, dur: 0.1, gain: 0.11 });
+    this.tone({ type: 'sine', freq: 320, freqEnd: 590, start: 0.22, dur: 0.11, gain: 0.1 });
   }
 }

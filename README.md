@@ -47,13 +47,15 @@ If your MySQL `root` account has a password, set `DB_PASS` (and `DB_USER` if nee
 | `Tab` / `P` | Open or close the phone |
 | `V` or `1` / `2` | Switch workbench view (Front / Back Panel / Motherboard View) |
 | Scroll wheel | Zoom while in Workbench mode |
-| `Esc` | Close tool / phone, or exit Workbench mode |
-| `M` / `H` | Mute / help |
+| `Esc` | Close tool / modal / phone, or exit Workbench mode |
+| `M` / `O` / `H` | Mute / Settings & Color-Blind Assist / Help |
 
 **Game modes:**
 - **Guided OJT:** All 5 tickets with cyan hint rings, 3D waypoints, and full coaching from Sir Marco.
 - **Pro Tech (`×1.25` score bonus):** Hints and waypoints are hidden for true unassisted troubleshooting (request a temporary 14 s hint in Sir Marco's chat for `−50 pts`).
 - **Live Shift:** Infinite randomized 3-ticket emergency waves with live **SLA countdown timers** (`+100` SLA bonus per ticket resolved on time).
+
+**Quality-of-life & immersion:** Top HUD **Compass Strip** with objective pip, **Clean Streak** combo bonus (`2x+` mistake-free steps), **Auto-Save & Resume Shift** on the start screen, **Settings & Assist (`O`)** with per-channel audio sliders, mouse sensitivity, invert-Y, PBR reflection quality toggle, and **Color-Blind LED Assist** (high-contrast 3D LEDs + labeled Cable Tester pins). Visit the IT Hub **Fuel Station** for Kapeng Barako speed boosts (drink 3+ for Caffeine Overdrive, and sip from the Cold Water Dispenser to calm your hands!).
 
 **The phone apps & tools:** *Tickets* (details and **Track Ticket**), *Senior Tech* (interactive quick-reply chat with Sir Marco), *Fast Travel* (live map + teleport buttons), *Inventory* (plus a live HUD carried-item pill), plus Workbench diagnostic tools (**RJ45 Cable Tester** and **IT Command Prompt**). The hallway **OJT OF THE MONTH** poster updates automatically with the #1 leaderboard player.
 
@@ -97,8 +99,9 @@ alorika-sim/
 │   ├── textures.js       canvas textures: animated screens, signs, posters, floors
 │   ├── interactions.js   raycast picking, hover outline/tooltip, workbench camera
 │   ├── tickets.js        ticket state machine, Sir Marco's dialogue, mistakes, scoring
-│   ├── phoneUI.js        phone apps + HUD + summary/leaderboard cards
-│   ├── audio.js          Web Audio sound effects + ambience
+│   ├── phoneUI.js        phone apps + HUD + compass + summary/leaderboard cards
+│   ├── settings.js       persistent settings, volume channels, color-blind & quality toggles
+│   ├── audio.js          Web Audio sound effects + zone footsteps + ambience
 │   └── api.js            fetch calls to the PHP API + localStorage fallback
 └── api/
     ├── db.php            PDO connection, auto-creates DB/tables, shared scoring
