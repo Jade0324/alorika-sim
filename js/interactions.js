@@ -83,6 +83,12 @@ export class Interactions {
   }
 
   pick() {
+    if (document.pointerLockElement === this.ctx.canvas) {
+      this.pointer.set(0, 0);
+      this.pointerPx.x = window.innerWidth / 2;
+      this.pointerPx.y = window.innerHeight / 2;
+      this.pointerInside = true;
+    }
     if (!this.pointerInside) return null;
     this.raycaster.setFromCamera(this.pointer, this.ctx.camera);
     const hits = this.raycaster.intersectObject(this.ctx.world.root, true);
@@ -222,6 +228,7 @@ export class Workbench {
   enter(stationKey, viewKey = null) {
     const station = this.ctx.world.stations[stationKey];
     if (!station) return;
+    if (document.pointerLockElement) document.exitPointerLock();
     this.active = true;
     this.returning = false;
     this.station = stationKey;

@@ -275,4 +275,55 @@ export class AudioEngine {
   typing() {
     this.noise({ dur: 0.02, gain: 0.03, freq: 4000, q: 3 });
   }
+
+  postFail() {
+    // 3 short BIOS DRAM error beeps
+    [0, 0.22, 0.44].forEach((s) => {
+      this.tone({ type: 'square', freq: 880, start: s, dur: 0.13, gain: 0.1, filter: { freq: 2200 } });
+    });
+  }
+
+  postOk() {
+    this.tone({ type: 'square', freq: 1046.5, dur: 0.12, gain: 0.09, filter: { freq: 2600 } });
+    this.tone({ type: 'triangle', freq: 1318.5, start: 0.18, dur: 0.22, gain: 0.1 });
+  }
+
+  spark() {
+    this.noise({ dur: 0.12, gain: 0.45, type: 'highpass', freq: 4200, q: 1.5 });
+    this.tone({ type: 'sawtooth', freq: 240, freqEnd: 80, dur: 0.14, gain: 0.14, filter: { freq: 1400 } });
+  }
+
+  screw() {
+    this.noise({ dur: 0.16, gain: 0.16, type: 'bandpass', freq: 2200, freqEnd: 3400, q: 2.5 });
+    this.tone({ type: 'triangle', freq: 520, freqEnd: 780, dur: 0.14, gain: 0.06 });
+  }
+
+  ramClick() {
+    this.noise({ dur: 0.035, gain: 0.35, freq: 3800, q: 2.5 });
+    this.noise({ start: 0.065, dur: 0.04, gain: 0.42, freq: 4200, q: 2.5 });
+    this.tone({ type: 'sine', freq: 260, freqEnd: 120, start: 0.06, dur: 0.07, gain: 0.18 });
+  }
+
+  keyClick() {
+    this.noise({ dur: 0.022, gain: 0.14, type: 'highpass', freq: 3200, q: 1.8 });
+    this.tone({ type: 'triangle', freq: 1400, freqEnd: 800, dur: 0.02, gain: 0.04 });
+  }
+
+  ring() {
+    [0, 0.24].forEach((s) => {
+      this.tone({ type: 'sine', freq: 1174.66, start: s, dur: 0.16, gain: 0.16, release: 0.1 });
+      this.tone({ type: 'sine', freq: 1567.98, start: s + 0.08, dur: 0.16, gain: 0.16, release: 0.1 });
+    });
+  }
+
+  coffeeBoost() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      this.tone({ type: 'sine', freq: f, start: i * 0.06, dur: 0.22, gain: 0.14, release: 0.16 });
+    });
+  }
+
+  testerBeep(ok = true) {
+    if (ok) this.tone({ type: 'sine', freq: 1680, dur: 0.055, gain: 0.09, release: 0.04 });
+    else this.tone({ type: 'sawtooth', freq: 240, dur: 0.11, gain: 0.1, filter: { freq: 700 } });
+  }
 }

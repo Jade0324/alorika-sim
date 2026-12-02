@@ -25,11 +25,11 @@ CREATE TABLE IF NOT EXISTS `players` (
 CREATE TABLE IF NOT EXISTS `ticket_logs` (
   `id`           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `player_id`    INT UNSIGNED NOT NULL,
-  `ticket_code`  CHAR(3)      NOT NULL,              -- '101', '102', '103'
+  `ticket_code`  CHAR(3)      NOT NULL,              -- '101'..'105'
   `ticket_title` VARCHAR(80)  NOT NULL,
   `time_seconds` INT UNSIGNED NOT NULL,              -- completion time
   `mistakes`     INT UNSIGNED NOT NULL DEFAULT 0,
-  `score`        INT UNSIGNED NOT NULL,              -- 0 - 1250
+  `score`        INT UNSIGNED NOT NULL,              -- 0 - 1688 (incl. Pro Mode bonus)
   `grade`        CHAR(1)      NOT NULL,              -- S, A, B, C, D
   `completed_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

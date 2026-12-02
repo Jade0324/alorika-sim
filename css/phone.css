@@ -184,6 +184,23 @@
 .msg-row.typing { display: none; }
 .msg-row.typing.show { display: flex; }
 .msg-row.typing .bubble { padding: 12px 14px; }
+.msg-row.me { justify-content: flex-end; }
+.msg-row.me .bubble {
+  border-radius: 16px 16px 4px 16px;
+  background: linear-gradient(135deg, #1450d8, #2f6bff);
+  color: #ffffff;
+}
+.msg-row.me .bubble .time { color: rgba(255, 255, 255, 0.72); }
+.chat-replies {
+  flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08); background: rgba(6, 12, 26, 0.72);
+}
+.chat-replies button {
+  flex: 1 1 44%; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid rgba(53, 224, 255, 0.35); background: rgba(25, 194, 181, 0.12);
+  color: #dff8ff; font-size: 11px; font-weight: 700; transition: all 0.14s;
+}
+.chat-replies button:hover { background: rgba(25, 194, 181, 0.26); transform: translateY(-1px); }
 .dots { display: flex; gap: 4px; }
 .dots i { width: 7px; height: 7px; border-radius: 50%; background: #8ea2c8; animation: dot 1s infinite; }
 .dots i:nth-child(2) { animation-delay: 0.15s; }

@@ -20,6 +20,8 @@ const TICKETS = [
     '101' => ['title' => 'Faulty Monitor', 'par' => 240],
     '102' => ['title' => 'No Internet / LAN Repair', 'par' => 200],
     '103' => ['title' => 'Network Switch Reset', 'par' => 120],
+    '104' => ['title' => 'PC POST / RAM Replacement', 'par' => 210],
+    '105' => ['title' => 'DNS & IP Network Repair', 'par' => 150],
 ];
 
 header('Content-Type: application/json; charset=utf-8');
@@ -113,16 +115,21 @@ function ensure_schema(PDO $pdo): void
 }
 
 /** Same formula as computeScore() in js/api.js. */
-function compute_score(string $ticketCode, int $time, int $mistakes): array
+function compute_score(string $ticketCode, int $time, int $mistakes, bool $proMode = false, int $hintsUsed = 0, int $diagBonus = 0): array
 {
     $par = TICKETS[$ticketCode]['par'] ?? 180;
     $time = max(1, $time);
     $mistakes = max(0, $mistakes);
+    $hintsUsed = max(0, min(10, $hintsUsed));
+    $diagBonus = max(0, min(100, $diagBonus));
     $accuracy = max(0, 500 - 125 * $mistakes);
     $speed = $time <= $par ? 500 : (int) max(0, round(500 - ($time - $par) * 2.5));
     $flawless = $mistakes === 0 ? 150 : 0;
     $express = $time <= $par * 0.6 ? 100 : 0;
-    $total = $accuracy + $speed + $flawless + $express;
+    $hintPenalty = $proMode ? $hintsUsed * 50 : 0;
+    $base = max(0, $accuracy + $speed + $flawless + $express + $diagBonus - $hintPenalty);
+    $proBonus = $proMode ? (int) round($base * 0.25) : 0;
+    $total = $base + $proBonus;
     $grade = 'D';
     if ($total >= 1150) {
         $grade = 'S';
@@ -133,7 +140,7 @@ function compute_score(string $ticketCode, int $time, int $mistakes): array
     } elseif ($total >= 600) {
         $grade = 'C';
     }
-    return ['total' => $total, 'grade' => $grade];
+    return ['total' => $total, 'grade' => $grade, 'pro_bonus' => $proBonus];
 }
 
 /** Best score per ticket per player, summed. Shared by leaderboard + rank lookup. */

@@ -10,6 +10,9 @@ import { AudioEngine } from './audio.js';
 import { Interactions, Workbench } from './interactions.js';
 import { TicketManager } from './tickets.js';
 import { PhoneUI, Hud } from './phoneUI.js';
+import { getLeaderboard } from './api.js';
+import { VoiceDirector } from './voice.js';
+import { Achievements } from './achievements.js';
 
 const NAME_KEY = 'alorika_sim_player';
 
@@ -48,7 +51,13 @@ class PlayerController {
     this.bob = 0;
     this.stepAccum = 0;
     this.zone = 'hub';
+    this.coffeeLeft = 0;
     this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  }
+
+  applyCoffeeBoost(seconds) {
+    this.coffeeLeft = Math.max(this.coffeeLeft, seconds);
+    this.ctx.hud.setCoffee(this.coffeeLeft);
   }
 
   getEyePosition(out) {
@@ -103,7 +112,12 @@ class PlayerController {
     const len = Math.hypot(ix, iz) || 1;
     ix /= len;
     iz /= len;
-    const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? 5.2 : 3.2;
+    if (this.coffeeLeft > 0) {
+      this.coffeeLeft = Math.max(0, this.coffeeLeft - dt);
+      this.ctx.hud.setCoffee(this.coffeeLeft);
+    }
+    const boost = this.coffeeLeft > 0 ? 1.35 : 1;
+    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 5.2 : 3.2) * boost;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     // forward = (-sin, -cos), right = (cos, -sin)
@@ -194,7 +208,7 @@ const ctx = {
   camera,
   bus: new EventBus(),
   audio: new AudioEngine(),
-  state: { started: false, modalOpen: false, playerName: '' }
+  state: { started: false, modalOpen: false, playerName: '', mode: 'guided' }
 };
 
 ctx.world = buildWorld(scene);
@@ -204,6 +218,8 @@ ctx.workbench = new Workbench(ctx);
 ctx.interactions = new Interactions(ctx);
 ctx.tickets = new TicketManager(ctx);
 ctx.phone = new PhoneUI(ctx);
+ctx.voice = new VoiceDirector(ctx);
+ctx.achievements = new Achievements(ctx);
 
 ctx.toggleMute = () => {
   const muted = ctx.audio.toggleMute();
@@ -211,6 +227,33 @@ ctx.toggleMute = () => {
   ctx.hud.toast(muted ? 'Sound muted' : 'Sound on', 'info', 1400);
 };
 ctx.hud.setMuted(ctx.audio.muted);
+
+ctx.toggleFps = () => {
+  if (!ctx.state.started || ctx.state.modalOpen || ctx.workbench.active || ctx.phone.isOpen) return;
+  if (document.pointerLockElement === canvas) {
+    document.exitPointerLock();
+  } else if (canvas.requestPointerLock) {
+    canvas.requestPointerLock();
+  }
+};
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  ctx.hud.setFps(locked);
+  ctx.interactions.dirty = true;
+});
+
+ctx.refreshOjtPoster = async () => {
+  try {
+    const { entries } = await getLeaderboard(1);
+    if (entries && entries.length) {
+      ctx.world.setOjtLeader(entries[0].name, entries[0].total_score);
+    }
+  } catch {
+    // Keep default "Could be YOU." poster if unavailable
+  }
+};
+ctx.refreshOjtPoster();
 
 ctx.fastTravel = (zoneKey) => {
   if (!ctx.state.started || !ZONES[zoneKey]) return;
@@ -245,6 +288,10 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !ctx.state.started) return;
+  if (document.pointerLockElement === canvas) {
+    ctx.interactions.click();
+    return;
+  }
   drag.active = true;
   drag.moved = false;
   drag.x = e.clientX;
@@ -254,6 +301,13 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (document.pointerLockElement === canvas) {
+    if (ctx.player.enabled && !ctx.workbench.controllingCamera && !ctx.state.modalOpen) {
+      ctx.player.look(e.movementX || 0, e.movementY || 0);
+      ctx.interactions.dirty = true;
+    }
+    return;
+  }
   if (!drag.active) return;
   const dx = e.clientX - drag.x;
   const dy = e.clientY - drag.y;
@@ -286,7 +340,7 @@ canvas.addEventListener('pointercancel', endDrag);
 const isTyping = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 window.addEventListener('keydown', (e) => {
-  if (isTyping(e)) return;
+  if (isTyping(e) && e.code !== 'Escape') return;
   const { hud, phone, workbench, state } = ctx;
   if (e.code === 'Tab') e.preventDefault();
   if (!state.started) {
@@ -295,13 +349,16 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'Escape') {
-    if (hud.isOpen('#help-modal')) hud.closeModal('#help-modal');
+    if (hud.isOpen('#terminal-modal')) hud.closeTerminal();
+    else if (hud.isOpen('#tester-modal')) hud.closeCableTester();
+    else if (hud.isOpen('#whiteboard-modal')) hud.closeModal('#whiteboard-modal');
+    else if (hud.isOpen('#help-modal')) hud.closeModal('#help-modal');
     else if (hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
     else if (phone.isOpen) phone.toggle(false);
     else if (workbench.active) workbench.exit();
     return;
   }
-  if (e.code === 'KeyH') {
+  if (e.code === 'KeyH' && !hud.isOpen('#terminal-modal')) {
     hud.toggleHelp();
     return;
   }
@@ -312,6 +369,10 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyM') {
     ctx.toggleMute();
+    return;
+  }
+  if (e.code === 'KeyF') {
+    ctx.toggleFps();
     return;
   }
   if (workbench.active) {
@@ -344,6 +405,14 @@ const nameInput = document.getElementById('ojt-name');
 const nameError = document.getElementById('name-error');
 nameInput.value = localStorage.getItem(NAME_KEY) || '';
 
+document.querySelectorAll('#mode-picker .mode-opt').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#mode-picker .mode-opt').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    ctx.state.mode = btn.dataset.mode || 'guided';
+  });
+});
+
 function clockIn(e) {
   e.preventDefault();
   const name = nameInput.value.trim().replace(/\s+/g, ' ');
@@ -364,7 +433,7 @@ function clockIn(e) {
   ctx.player.enabled = true;
   ctx.hud.show();
   ctx.hud.fade(() => ctx.player.applyToCamera(camera));
-  ctx.tickets.start();
+  ctx.tickets.start(ctx.state.mode);
   ctx.audio.chime();
   canvas.focus();
 }
@@ -403,6 +472,7 @@ function frame() {
   ctx.tickets.update(dt);
   ctx.interactions.update(t);
   ctx.phone.update();
+  ctx.voice.update();
   renderer.render(scene, camera);
 }
 

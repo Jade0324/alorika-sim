@@ -813,7 +813,9 @@ export function buildWorld(scene) {
   };
 
   /* ---------------- hallway ---------------- */
-  poster('ojt', -2.6, 1.6, -1.885, 0);
+  const ojtPoster = new TX.OjtPosterTexture();
+  box(root, 0.79, 1.04, 0.02, M.plasticDark, -2.6, 1.6, -1.89);
+  keep(plane(root, 0.75, 1.0, texMat(ojtPoster.texture, { roughness: 0.65 }), -2.6, 1.6, -1.879, 0));
   poster('values', 2.6, 1.6, -1.885, 0);
   poster('osi', 0, 1.6, 1.885, Math.PI);
   buildPlant(root, M, -11.4, 1.4);
@@ -1136,6 +1138,11 @@ export function buildWorld(scene) {
     },
     setUplink(state) {
       uplink.setPoints(uplinkPaths[state]);
+    },
+    reset() {
+      this.setPower(true);
+      this.setLeds('degraded');
+      this.setUplink('loose');
     }
   };
   rack.setLeds('degraded');
@@ -1204,6 +1211,18 @@ export function buildWorld(scene) {
   register(cat6, 'store:cat6', 'Cat6 LAN Cable (blue)', { range: 3.2 });
   addHint('store:cat6', cat6, V(0, 0.1, 0.14), 0.15, Z_AXIS);
 
+  // Spare 8GB DDR4 RAM stick on top of the RAM DDR4 crate (Ticket #104)
+  const spareRam = keep(new THREE.Group());
+  spareRam.position.set(1.0, levels[2] + 0.255, 0.04);
+  shelfG.add(spareRam);
+  box(spareRam, 0.22, 0.01, 0.12, M.metal, 0, 0.005, 0);
+  box(spareRam, 0.16, 0.008, 0.036, std(0x1450d8, 0.45, 0.15), 0, 0.014, 0);
+  for (let k = 0; k < 4; k++) box(spareRam, 0.024, 0.004, 0.022, M.plasticDark, -0.054 + k * 0.036, 0.02, 0);
+  box(spareRam, 0.15, 0.002, 0.006, std(0xe6b84c, 0.3, 0.8), 0, 0.011, 0.019);
+  plane(spareRam, 0.2, 0.046, texMat(TX.makeLabelTexture('DDR4 8GB  ✔ TESTED', { width: 256, height: 64, bg: '#19c2b5', fg: '#062a28', size: 24 }), { basic: true }), 0, 0.045, 0.062);
+  register(spareRam, 'store:ram', 'Spare 8GB DDR4 RAM', { range: 3.2 });
+  addHint('store:ram', spareRam, V(0, 0.04, 0.08), 0.14, Z_AXIS);
+
   // RMA / e-waste bin
   const bin = keep(new THREE.Group());
   bin.position.set(0.75, 0, -4.4);
@@ -1225,21 +1244,243 @@ export function buildWorld(scene) {
   redCoil.position.set(-0.08, 0.6, -0.1);
   redCoil.visible = false;
   bin.add(redCoil);
+  const binRam = keep(new THREE.Group());
+  box(binRam, 0.16, 0.01, 0.04, std(0x8f1d24, 0.5), 0, 0, 0);
+  binRam.position.set(0.12, 0.58, 0.1);
+  binRam.rotation.set(0.2, 0.5, -0.3);
+  binRam.visible = false;
+  bin.add(binRam);
   register(bin, 'store:bin', 'RMA / E-Waste bin', { range: 3.2 });
   addHint('store:bin', bin, V(0, 0.75, 0), 0.32, V(0, 1, 0));
   colliders.push({ minX: 0.44, maxX: 1.06, minZ: -4.71, maxZ: -4.09 });
 
-  // ESD repair table
+  // ESD repair table — interactive hardware workbench (Ticket #104: PC POST / RAM Swap)
   const table = new THREE.Group();
   table.position.set(9.8, 0, -4.2);
   root.add(table);
   box(table, 1.6, 0.04, 0.8, M.metalDark, 0, 0.88, 0);
   box(table, 1.5, 0.006, 0.7, M.esdMat, 0, 0.903, 0);
   for (const sx of [-0.75, 0.75]) for (const sz of [-0.35, 0.35]) box(table, 0.04, 0.88, 0.04, M.metal, sx, 0.44, sz);
-  box(table, 0.36, 0.02, 0.26, M.plasticDark, -0.3, 0.915, 0);
-  box(table, 0.34, 0.2, 0.01, M.plasticDark, -0.3, 1.02, -0.12).rotation.x = -0.25;
-  cyl(table, 0.008, 0.008, 0.18, M.red, 0.3, 0.915, 0.1, 8).rotation.z = Math.PI / 2;
-  cyl(table, 0.006, 0.006, 0.16, M.accent, 0.35, 0.915, -0.05, 8).rotation.z = Math.PI / 2;
+  // Bench diagnostic monitor (left side of ESD mat)
+  const screenBench = addScreen('postError', { user: 'Mika' });
+  const benchStand = buildMonitorStand(table, M, -0.46, -0.14);
+  benchStand.position.y = 0.15;
+  benchStand.userData.keep = false;
+  const benchMon = buildMonitorPanel(M, screenMat(screenBench), glowTex, leds, logoMat);
+  benchMon.group.position.set(-0.46, 1.24, -0.14);
+  benchMon.group.rotation.y = 0.24;
+  benchMon.group.scale.setScalar(0.84);
+  benchMon.powerLed.set('amber', 'blink', 1.4);
+  table.add(benchMon.group);
+  // Screwdrivers on front right
+  cyl(table, 0.008, 0.008, 0.18, M.red, 0.62, 0.915, 0.18, 8).rotation.z = Math.PI / 2;
+  cyl(table, 0.006, 0.006, 0.16, M.accent, 0.62, 0.915, 0.1, 8).rotation.z = Math.PI / 2;
+
+  // ESD grounding clip & wrist strap (front-left of mat)
+  const esdStrap = keep(new THREE.Group());
+  esdStrap.position.set(-0.32, 0.912, 0.23);
+  table.add(esdStrap);
+  box(esdStrap, 0.09, 0.022, 0.06, std(0x1450d8, 0.45), 0, 0.011, 0);
+  box(esdStrap, 0.03, 0.016, 0.02, M.metal, 0.055, 0.011, 0);
+  const esdBand = new THREE.Mesh(cachedGeo('esdBand', () => new THREE.TorusGeometry(0.036, 0.008, 6, 16)), std(0x19c2b5, 0.55));
+  esdBand.rotation.x = Math.PI / 2;
+  esdBand.position.set(-0.08, 0.012, 0.01);
+  esdStrap.add(esdBand);
+  plane(esdStrap, 0.12, 0.028, texMat(TX.makeLabelTexture('ESD STRAP', { width: 160, height: 40, bg: '#0b1730', fg: '#35e0ff', size: 22 }), { basic: true }), 0, 0.024, 0, 0).rotation.x = -Math.PI / 2;
+  const esdLed = addLed(esdStrap, V(0.03, 0.026, -0.02), { size: 0.006, color: 'amber', mode: 'blink', rate: 1.5, normal: V(0, 1, 0) });
+  hitProxy(esdStrap, 0.22, 0.06, 0.14, -0.02, 0.02, 0);
+
+  // Openable PC tower lying flat on the ESD mat
+  const benchPc = keep(new THREE.Group());
+  benchPc.position.set(0.18, 0.906, -0.02);
+  table.add(benchPc);
+  // Chassis base & walls (0.44 x 0.18 x 0.44)
+  box(benchPc, 0.44, 0.014, 0.44, M.plasticDark, 0, 0.007, 0);
+  box(benchPc, 0.014, 0.18, 0.44, M.plasticDark, -0.213, 0.09, 0);
+  box(benchPc, 0.014, 0.18, 0.44, M.plasticDark, 0.213, 0.09, 0);
+  box(benchPc, 0.44, 0.18, 0.014, M.metalDark, 0, 0.09, -0.213);
+  box(benchPc, 0.44, 0.18, 0.018, M.plasticMid, 0, 0.09, 0.211);
+  // Motherboard PCB inside chassis
+  const mbMat = texMat(TX.makeMotherboardTexture(), { roughness: 0.65 });
+  const mbPlane = plane(benchPc, 0.36, 0.36, mbMat, 0, 0.02, 0, 0);
+  mbPlane.rotation.x = -Math.PI / 2;
+  // PSU shroud (back-left)
+  box(benchPc, 0.14, 0.11, 0.15, M.plasticDark, -0.12, 0.065, -0.12);
+  // CPU cooler heatsink + spinning fan
+  box(benchPc, 0.11, 0.045, 0.11, M.metal, -0.04, 0.042, 0.03);
+  const cpuFan = keep(new THREE.Group());
+  cpuFan.position.set(-0.04, 0.072, 0.03);
+  benchPc.add(cpuFan);
+  cyl(cpuFan, 0.018, 0.018, 0.012, M.plasticDark, 0, 0, 0, 10);
+  for (let b = 0; b < 5; b++) {
+    const blade = box(cpuFan, 0.042, 0.004, 0.014, M.plasticMid, 0, 0, 0);
+    const a = (b / 5) * Math.PI * 2;
+    blade.position.set(Math.cos(a) * 0.026, 0, Math.sin(a) * 0.026);
+    blade.rotation.y = -a + 0.3;
+  }
+  // DIMM Slot B1 (healthy stick installed)
+  box(benchPc, 0.014, 0.014, 0.18, M.portBlack, 0.135, 0.027, -0.01);
+  box(benchPc, 0.008, 0.044, 0.168, std(0x1d4ed8, 0.45), 0.135, 0.052, -0.01);
+  box(benchPc, 0.01, 0.006, 0.168, M.metal, 0.135, 0.075, -0.01);
+  // DIMM Slot A1 (target slot for Ticket #104)
+  const ramSlot = keep(new THREE.Group());
+  ramSlot.position.set(0.085, 0.027, -0.01);
+  benchPc.add(ramSlot);
+  box(ramSlot, 0.016, 0.014, 0.18, M.portBlack, 0, 0, 0);
+  const clipN = box(ramSlot, 0.016, 0.024, 0.01, M.plasticLight, 0, 0.012, -0.095);
+  const clipS = box(ramSlot, 0.016, 0.024, 0.01, M.plasticLight, 0, 0.012, 0.095);
+  hitProxy(ramSlot, 0.045, 0.06, 0.21, 0, 0.02, 0);
+  const dramLed = addLed(benchPc, V(0.085, 0.028, 0.11), { size: 0.0065, color: 'red', mode: 'blink', rate: 2.2, normal: V(0, 1, 0) });
+  // Faulty RAM stick in Slot A1
+  const badRam = keep(new THREE.Group());
+  badRam.position.set(0.085, 0.052, -0.01);
+  benchPc.add(badRam);
+  box(badRam, 0.008, 0.044, 0.168, std(0xa82026, 0.5), 0, 0, 0);
+  box(badRam, 0.011, 0.012, 0.036, std(0x2a1810, 0.9), 0, 0.006, -0.02); // scorch mark
+  hitProxy(badRam, 0.04, 0.06, 0.19, 0, 0.01, 0);
+  // New good RAM stick (hidden until installed)
+  const goodRam = keep(new THREE.Group());
+  goodRam.position.set(0.085, 0.052, -0.01);
+  benchPc.add(goodRam);
+  box(goodRam, 0.008, 0.044, 0.168, std(0x19c2b5, 0.4), 0, 0, 0);
+  box(goodRam, 0.01, 0.006, 0.168, M.metal, 0, 0.023, 0);
+  goodRam.visible = false;
+  // Removable metal side panel + thumbscrews
+  const sidePanel = keep(new THREE.Group());
+  sidePanel.position.set(0, 0.184, 0);
+  benchPc.add(sidePanel);
+  box(sidePanel, 0.436, 0.01, 0.436, M.plasticMid, 0, 0, 0);
+  plane(sidePanel, 0.28, 0.07, texMat(TX.makeLabelTexture('SIDE PANEL · CLICK TO OPEN', { width: 320, height: 80, bg: '#1b2333', fg: '#9fd8ff', size: 22 }), { basic: true }), 0, 0.006, 0, 0).rotation.x = -Math.PI / 2;
+  cyl(sidePanel, 0.012, 0.012, 0.018, M.metal, -0.18, 0.008, -0.18, 10);
+  cyl(sidePanel, 0.012, 0.012, 0.018, M.metal, 0.18, 0.008, -0.18, 10);
+  // Front power button + LED
+  const benchPwrBtn = keep(new THREE.Group());
+  benchPwrBtn.position.set(0.14, 0.12, 0.222);
+  benchPc.add(benchPwrBtn);
+  const pwrDisk = cyl(benchPwrBtn, 0.016, 0.016, 0.008, M.metal, 0, 0, 0, 14);
+  pwrDisk.rotation.x = Math.PI / 2;
+  hitProxy(benchPwrBtn, 0.055, 0.055, 0.04, 0, 0, 0.01);
+  const benchPwrLed = addLed(benchPc, V(0.18, 0.12, 0.224), { size: 0.0065, color: 'amber', mode: 'blink', rate: 1.5, normal: Z_AXIS });
+  const benchHit = hitbox(table, 1.65, 1.35, 0.85, 0, 0.7, 0);
+
+  const stationBench = {
+    key: 'bench',
+    ticketId: '104',
+    zone: 'equipment',
+    title: 'Equipment Room — ESD Repair Bench',
+    group: table,
+    screen: screenBench,
+    esdGrounded: false,
+    panelOpen: false,
+    ramState: 'faulty', // 'faulty' | 'empty' | 'installed'
+    fanSpinning: false,
+    viewDefs: {
+      front: { label: 'Bench View', pos: V(0.02, 1.48, 0.98), target: V(-0.04, 1.06, -0.02) },
+      board: { label: 'Motherboard View', pos: V(0.18, 1.66, 0.25), target: V(0.18, 0.94, -0.01) }
+    },
+    defaultView: 'front',
+    setEsd(grounded) {
+      this.esdGrounded = grounded;
+      esdLed.set(grounded ? 'green' : 'amber', grounded ? 'solid' : 'blink', 1.5);
+      esdBand.position.set(grounded ? -0.02 : -0.08, grounded ? 0.022 : 0.012, grounded ? -0.01 : 0.01);
+    },
+    setPanel(open, onDone) {
+      this.panelOpen = open;
+      const fromX = sidePanel.position.x;
+      const fromY = sidePanel.position.y;
+      const fromZ = sidePanel.position.z;
+      const toX = open ? 0.44 : 0;
+      const toY = open ? 0.02 : 0.184;
+      const toZ = open ? -0.02 : 0;
+      tween(0.45, (k) => {
+        const e = ease.inOut(k);
+        sidePanel.position.set(
+          fromX + (toX - fromX) * e,
+          fromY + (toY - fromY) * e + Math.sin(k * Math.PI) * 0.12,
+          fromZ + (toZ - fromZ) * e
+        );
+        sidePanel.rotation.z = open ? -0.18 * e : -0.18 * (1 - e);
+      }, () => {
+        sidePanel.position.set(toX, toY, toZ);
+        sidePanel.rotation.z = open ? -0.18 : 0;
+        if (onDone) onDone();
+      });
+    },
+    removeBadRam(onDone) {
+      this.ramState = 'empty';
+      clipN.rotation.x = -0.5;
+      clipS.rotation.x = 0.5;
+      const startY = badRam.position.y;
+      tween(0.45, (k) => {
+        badRam.position.y = startY + 0.16 * ease.out(k);
+        badRam.scale.setScalar(1 - 0.85 * ease.in(k));
+      }, () => {
+        badRam.visible = false;
+        badRam.position.y = startY;
+        badRam.scale.setScalar(1);
+        dramLed.set('off');
+        if (onDone) onDone();
+      });
+    },
+    installGoodRam(onDone) {
+      this.ramState = 'installed';
+      goodRam.visible = true;
+      const restY = 0.052;
+      tween(0.42, (k) => {
+        const e = ease.out(k);
+        goodRam.position.y = restY + 0.14 * (1 - e);
+      }, () => {
+        goodRam.position.y = restY;
+        clipN.rotation.x = 0;
+        clipS.rotation.x = 0;
+        dramLed.set('green', 'solid');
+        if (onDone) onDone();
+      });
+    },
+    bootOk(onDone) {
+      this.fanSpinning = true;
+      benchPwrLed.set('green', 'solid');
+      benchMon.powerLed.set('blue', 'solid');
+      screenBench.setMode('boot', {
+        duration: 1.8,
+        onDone: () => {
+          screenBench.setMode('postOk');
+          if (onDone) onDone();
+        }
+      });
+    },
+    reset() {
+      this.esdGrounded = false;
+      this.panelOpen = false;
+      this.ramState = 'faulty';
+      this.fanSpinning = false;
+      this.setEsd(false);
+      sidePanel.position.set(0, 0.184, 0);
+      sidePanel.rotation.set(0, 0, 0);
+      clipN.rotation.x = 0;
+      clipS.rotation.x = 0;
+      badRam.visible = true;
+      badRam.position.set(0.085, 0.052, -0.01);
+      badRam.scale.setScalar(1);
+      goodRam.visible = false;
+      dramLed.set('red', 'blink', 2.2);
+      benchPwrLed.set('amber', 'blink', 1.5);
+      benchMon.powerLed.set('amber', 'blink', 1.4);
+      screenBench.setMode('postError');
+    }
+  };
+  register(benchHit, 'bench:inspect', 'Inspect ESD Repair Bench (Ticket #104)', { station: 'bench', mode: 'explore', range: 3.4 });
+  register(esdStrap, 'bench:esd', 'ESD Grounding Strap', { station: 'bench', mode: 'workbench' });
+  register(sidePanel, 'bench:panel', 'PC Side Panel', { station: 'bench', mode: 'workbench' });
+  register(badRam, 'bench:badram', 'Faulty 8GB DDR4 RAM (Slot A1)', { station: 'bench', mode: 'workbench' });
+  register(ramSlot, 'bench:slot', 'DIMM Slot A1', { station: 'bench', mode: 'workbench' });
+  register(benchPwrBtn, 'bench:power', 'PC Power Button', { station: 'bench', mode: 'workbench' });
+  register(benchMon.group, 'bench:monitor', 'Bench Diagnostic Monitor', { station: 'bench', mode: 'workbench' });
+  addHint('bench:esd', table, V(-0.32, 0.96, 0.23), 0.065, V(0, 1, 0));
+  addHint('bench:panel', benchPc, V(0, 0.21, 0), 0.12, V(0, 1, 0));
+  addHint('bench:badram', benchPc, V(0.085, 0.1, -0.01), 0.055, V(0, 1, 0));
+  addHint('bench:slot', benchPc, V(0.085, 0.075, -0.01), 0.055, V(0, 1, 0));
+  addHint('bench:power', benchPc, V(0.14, 0.12, 0.24), 0.028, Z_AXIS);
   colliders.push({ minX: 8.95, maxX: 10.65, minZ: -4.65, maxZ: -3.75 });
 
   // CRAC cooling unit
@@ -1251,6 +1492,7 @@ export function buildWorld(scene) {
   plane(crac, 0.3, 0.12, texMat(TX.makeLabelTexture('18°C', { width: 128, height: 52, bg: '#0a2340', fg: '#8fd3ff', size: 34 }), { basic: true }), -0.401, 0.75, 0.4, -Math.PI / 2);
   colliders.push({ minX: 11.0, maxX: 11.9, minZ: -10.05, maxZ: -8.35 });
   buildPlant(root, M, 11.35, -2.6, 0.9);
+  colliders.push({ minX: 11.0, maxX: 11.7, minZ: -2.95, maxZ: -2.25 });
 
   /* ---------------- CUBICLES ---------------- */
   const decoDesktop = addScreen('desktop', { user: 'Agent', subtitle: 'On call · 00:04:12' });
@@ -1316,11 +1558,9 @@ export function buildWorld(scene) {
 
   const monitorWorld = (station, local) => station.group.localToWorld(local.clone());
 
-  /* ----- Cubicle A (Ticket #101: faulty monitor) ----- */
+  /* ----- Cubicle A (Ticket #101: faulty monitor + Ticket #105: Ken's DNS/IP repair) ----- */
   buildCubicle({ x: -8.1, z: 7, sides: [1], screen: decoDesktop, nameplate: ['Rhea Santos', 'CSR · Telco Care'] });
-  buildCubicle({ x: -3.9, z: 7, sides: [-1], screen: decoPortal, nameplate: ['Ken Bautista', 'CSR · Telco Care'] });
   addAgent(-8.1, { shirt: 0x6c4ab6, skin: 0xd9a27e, hair: 0x2a1a10, hairStyle: 'bun' });
-  addAgent(-3.9, { shirt: 0x2f8f6b, skin: 0xb07a52, hair: 0x111111 });
 
   const screenA = addScreen('glitch', { user: 'Jessa' });
   const cubA = buildCubicle({ x: -6, z: 7, sides: [-1, 1], screen: screenA, nameplate: ['Jessa Villanueva', 'CSR · Telco Care'], interactive: true });
@@ -1375,6 +1615,7 @@ export function buildWorld(scene) {
     ghost,
     cableState: { hdmi: 'plugged', power: 'plugged' },
     monitorMounted: true,
+    isNewMonitor: false,
     viewDefs: {
       front: { label: 'Front View', pos: V(-0.08, 1.2, 0.78), target: V(-0.1, 1.08, -0.1) },
       back: { label: 'Back Panel View', pos: V(-0.14, 1.33, -1.02), target: V(-0.06, 1.0, -0.15) }
@@ -1384,6 +1625,18 @@ export function buildWorld(scene) {
       this.cableState[name] = state;
       const cable = name === 'hdmi' ? hdmiCable : powerCable;
       cable.setPoints(cablePathsA[name][state]);
+      if (!this.isNewMonitor && this.monitorMounted) {
+        if (this.cableState.power === 'dangling') {
+          screenA.setMode('off');
+          cubA.mon.powerLed.set('off');
+        } else if (this.cableState.hdmi === 'dangling') {
+          screenA.setMode('noSignal');
+          cubA.mon.powerLed.set('amber', 'blink', 0.8);
+        } else {
+          screenA.setMode('glitch');
+          cubA.mon.powerLed.set('amber', 'solid');
+        }
+      }
     },
     removeMonitor(onDone) {
       const g = cubA.mon.group;
@@ -1406,6 +1659,7 @@ export function buildWorld(scene) {
       const g = cubA.mon.group;
       const rest = g.position.clone();
       this.monitorMounted = true;
+      this.isNewMonitor = true;
       g.visible = true;
       ghost.visible = false;
       screenA.setMode('off');
@@ -1426,6 +1680,21 @@ export function buildWorld(scene) {
       tween(0.18, (k) => {
         b.position.z = z0 - 0.003 * Math.sin(k * Math.PI);
       });
+    },
+    reset() {
+      this.monitorMounted = true;
+      this.isNewMonitor = false;
+      cubA.mon.group.visible = true;
+      cubA.mon.group.position.set(-0.1, 1.11, -0.1);
+      cubA.mon.group.rotation.set(0, 0, 0);
+      cubA.mon.group.scale.setScalar(1);
+      ghost.visible = false;
+      this.cableState.hdmi = 'plugged';
+      this.cableState.power = 'plugged';
+      hdmiCable.setPoints(cablePathsA.hdmi.plugged);
+      powerCable.setPoints(cablePathsA.power.plugged);
+      screenA.setMode('glitch');
+      cubA.mon.powerLed.set('amber', 'solid');
     }
   };
   cubA.mon.powerLed.set('amber', 'solid');
@@ -1451,15 +1720,85 @@ export function buildWorld(scene) {
   addHint('A:stand', cubA.group, V(-0.1, 1.11, -0.06), 0.1, Z_AXIS);
   addHint('A:powerbtn', cubA.group, V(monA.x + 0.245, monA.y - 0.161, monA.z + 0.02), 0.016, Z_AXIS);
 
-  // Jessa waits beside her cubicle
-  const jessa = makePerson({ shirt: 0xd64b7a, pants: 0x1f2a44, skin: 0xd9a27e, hair: 0x2b1a12, hairStyle: 'long', headset: false });
+  // Jessa waits beside her cubicle (and returns to her chair once Ticket #101 is resolved)
+  const jessaOpts = { shirt: 0xd64b7a, pants: 0x1f2a44, skin: 0xd9a27e, hair: 0x2b1a12, hairStyle: 'long' };
+  const jessa = makePerson({ ...jessaOpts, headset: false });
   jessa.group.position.set(-7.45, 0, 5.4);
   jessa.armL.pivot.rotation.x = -0.6;
   jessa.armL.elbow.rotation.x = -1.2;
   root.add(jessa.group);
+  const jessaSeated = makePerson({ ...jessaOpts, seated: true, headset: true });
+  jessaSeated.group.position.set(-6, 0, 6.15);
+  jessaSeated.group.visible = false;
+  root.add(jessaSeated.group);
   colliders.push({ minX: -7.75, maxX: -7.15, minZ: 5.1, maxZ: 5.7 });
   npcs.push({ ...jessa, name: 'jessa', turnBody: true, typing: false, baseYaw: 0.5, lookRange: 6 });
-  register(jessa.group, 'npc:jessa', 'Jessa Villanueva (CSR)', { range: 3.4 });
+  npcs.push({ ...jessaSeated, name: 'jessa-seated', turnBody: false, typing: true, baseYaw: 0, lookRange: 4 });
+  register([jessa.group, jessaSeated.group], 'npc:jessa', 'Jessa Villanueva (CSR)', { range: 3.4 });
+
+  /* ----- Cubicle A East — Ken Bautista (Ticket #105: DNS & IP Network Diagnostics) ----- */
+  const screenC = addScreen('dnsError', { user: 'Ken' });
+  const cubC = buildCubicle({ x: -3.9, z: 7, sides: [-1], screen: screenC, nameplate: ['Ken Bautista', 'CSR · Telco Care'], interactive: true });
+  cubC.stand.userData.keep = false;
+  cubC.mon.powerLed.set('blue');
+  cubC.pc.nicLink.set('green', 'blink', 1.6);
+  cubC.pc.nicAct.set('amber', 'flicker');
+  // Healthy blue Cat6 cable routed from Ken's PC NIC to the back partition floor jack
+  const nicSeatC = seat(cubC.pc.ports.nic.pos, nZ, 0.022);
+  const jackSeatC = seat(V(0.55, 0.78, -1.21), Z_AXIS, 0.022);
+  box(cubC.group, 0.07, 0.1, 0.012, M.plasticLight, 0.55, 0.78, -1.214);
+  box(cubC.group, 0.018, 0.016, 0.004, M.portBlack, 0.55, 0.78, -1.207);
+  const goodCableC = new Cable(cubC.group, { color: 0x2f6bff, radius: 0.0032, plugStart: plugRJ(0x2f6bff), plugEnd: plugRJ(0x2f6bff) });
+  goodCableC.setPoints([nicSeatC[1], nicSeatC[0], V(0.58, 0.94, -0.45), V(0.56, 0.82, -0.78), jackSeatC[0], jackSeatC[1]]);
+  // Static HDMI + power for C
+  const hdmiC = new Cable(cubC.group, { color: 0x16181c, radius: 0.0035, plugStart: plugHDMI, plugEnd: plugHDMI });
+  const monPortC = (name) => cubC.mon.group.position.clone().add(cubC.mon.ports[name].local);
+  const hdmiMonC = seat(monPortC('hdmi'), nZ, 0.03);
+  const hdmiPcC = seat(cubC.pc.ports.hdmi.pos, nZ, 0.03);
+  hdmiC.setPoints([hdmiPcC[1], hdmiPcC[0], V(0.5, 0.9, -0.37), V(0.32, 0.775, -0.33), V(0.08, 0.775, -0.28), V(0.0, 0.86, -0.25), V(-0.02, 0.99, -0.215), hdmiMonC[0], hdmiMonC[1]]);
+  hdmiC.objects.forEach((o) => { o.userData.keep = false; });
+
+  const stationC = {
+    key: 'C',
+    ticketId: '105',
+    zone: 'cubicleA',
+    title: 'Cubicle A — Ken’s Workstation',
+    group: cubC.group,
+    screen: screenC,
+    viewDefs: {
+      front: { label: 'Front View', pos: V(-0.08, 1.2, 0.78), target: V(-0.1, 1.08, -0.1) },
+      back: { label: 'Back Panel View', pos: V(0.28, 1.33, -1.02), target: V(0.55, 0.98, -0.3) }
+    },
+    defaultView: 'front',
+    reset() {
+      screenC.setMode('dnsError');
+      cubC.pc.nicLink.set('green', 'blink', 1.6);
+      cubC.pc.nicAct.set('amber', 'flicker');
+    }
+  };
+  register(cubC.exploreHit, 'C:inspect', 'Inspect Ken’s workstation (Ticket #105)', { station: 'C', mode: 'explore', range: 3.6 });
+  register(cubC.mon.group, 'C:screen', 'Ken’s monitor — open IT Command Prompt', { station: 'C', mode: 'workbench' });
+  register([cubC.pc.nicPort, hitProxy(cubC.pc.group, 0.055, 0.05, 0.05, 0.03, 0.33, -0.245)], 'C:nic', 'PC RJ45 port (Layer 1 check)', { station: 'C', mode: 'workbench' });
+  register(goodCableC.objects, 'C:cable', 'Blue Cat6 LAN cable (healthy)', { station: 'C', mode: 'workbench' });
+  register(cubC.pc.group, 'C:pc', 'Ken’s PC tower', { station: 'C', mode: 'workbench' });
+  addHint('C:nic', cubC.group, cubC.pc.ports.nic.pos.clone().add(V(0, 0, -0.008)), 0.025, nZ);
+  addHint('C:screen', cubC.group, V(-0.1, 1.11, -0.065), 0.14, Z_AXIS);
+
+  const kenOpts = { shirt: 0x2f8f6b, pants: 0x262b33, skin: 0xb07a52, hair: 0x111111 };
+  const ken = makePerson({ ...kenOpts, headset: false });
+  ken.group.position.set(-2.35, 0, 5.5);
+  ken.armR.pivot.rotation.x = -0.5;
+  ken.armR.elbow.rotation.x = -1.1;
+  root.add(ken.group);
+  const kenSeated = makePerson({ ...kenOpts, seated: true, headset: true });
+  kenSeated.group.position.set(-3.9, 0, 6.15);
+  kenSeated.group.visible = false;
+  root.add(kenSeated.group);
+  colliders.push({ minX: -2.65, maxX: -2.05, minZ: 5.2, maxZ: 5.8 });
+  npcs.push({ ...ken, name: 'ken', turnBody: true, typing: false, baseYaw: -0.6, lookRange: 6 });
+  npcs.push({ ...kenSeated, name: 'ken-seated', turnBody: false, typing: true, baseYaw: 0, lookRange: 4 });
+  register([ken.group, kenSeated.group], 'npc:ken', 'Ken Bautista (CSR)', { range: 3.4 });
+
   buildPlant(root, M, -11.3, 2.7);
   buildPlant(root, M, -0.7, 2.7);
   poster('values', -11.885, 1.6, 6.0, Math.PI / 2);
@@ -1559,6 +1898,13 @@ export function buildWorld(scene) {
         cubB.pc.nicLink.set('red', 'solid');
         cubB.pc.nicAct.set('off');
       }
+    },
+    reset() {
+      this.newCableState = 'none';
+      badCable.setVisible(true);
+      newCable.setVisible(false);
+      this.setNic(false);
+      screenB.setMode('noInternet');
     }
   };
   stationB.setNic(false);
@@ -1574,15 +1920,21 @@ export function buildWorld(scene) {
   addHint('B:nic', cubB.group, cubB.pc.ports.nic.pos.clone().add(V(0, 0, -0.004)), 0.02, nZ);
   addHint('B:jack', cubB.group, V(1.0, 1.0, -0.45), 0.03, nX);
 
-  const paolo = makePerson({ shirt: 0x2f8f6b, pants: 0x2b2b2b, skin: 0xb57a52, hair: 0x141414 });
+  const paoloOpts = { shirt: 0x2f8f6b, pants: 0x2b2b2b, skin: 0xb57a52, hair: 0x141414 };
+  const paolo = makePerson({ ...paoloOpts, headset: false });
   paolo.group.position.set(7.45, 0, 5.4);
   paolo.armR.pivot.rotation.x = -0.5;
   paolo.armR.pivot.rotation.z = 0.4;
   paolo.armR.elbow.rotation.x = -1.6;
   root.add(paolo.group);
+  const paoloSeated = makePerson({ ...paoloOpts, seated: true, headset: true });
+  paoloSeated.group.position.set(6, 0, 6.15);
+  paoloSeated.group.visible = false;
+  root.add(paoloSeated.group);
   colliders.push({ minX: 7.15, maxX: 7.75, minZ: 5.1, maxZ: 5.7 });
   npcs.push({ ...paolo, name: 'paolo', turnBody: true, typing: false, baseYaw: -0.5, lookRange: 6 });
-  register(paolo.group, 'npc:paolo', 'Paolo Reyes (CSR)', { range: 3.4 });
+  npcs.push({ ...paoloSeated, name: 'paolo-seated', turnBody: false, typing: true, baseYaw: 0, lookRange: 4 });
+  register([paolo.group, paoloSeated.group], 'npc:paolo', 'Paolo Reyes (CSR)', { range: 3.4 });
   buildPlant(root, M, 11.3, 2.7);
   buildPlant(root, M, 0.7, 2.7);
   poster('t568b', 11.885, 1.6, 6.0, -Math.PI / 2);
@@ -1623,14 +1975,17 @@ export function buildWorld(scene) {
       };
     }
   };
-  [stationA, stationB, rack].forEach(toWorldViews);
+  [stationA, stationB, stationC, rack, stationBench].forEach(toWorldViews);
 
   const poi = {
     A: monitorWorld(stationA, V(-0.1, 1.75, -0.1)),
     B: monitorWorld(stationB, V(-0.1, 1.75, -0.1)),
+    C: monitorWorld(stationC, V(-0.1, 1.75, -0.1)),
     rack: rackG.localToWorld(V(0, 2.35, 0.3)),
+    bench: table.localToWorld(V(0.1, 1.7, 0)),
     spare: spare.localToWorld(V(0, 0.75, 0)),
     cat6: cat6.localToWorld(V(0, 0.7, 0)),
+    ram: spareRam.localToWorld(V(0, 0.45, 0)),
     bin: bin.localToWorld(V(0, 1.35, 0)),
     marco: V(-9.95, 2.3, -7.6)
   };
@@ -1640,6 +1995,7 @@ export function buildWorld(scene) {
   const storage = {
     spareTaken: false,
     cat6Taken: false,
+    ramTaken: false,
     takeSpare(onDone) {
       this.spareTaken = true;
       flyAway(spare, onDone);
@@ -1648,8 +2004,12 @@ export function buildWorld(scene) {
       this.cat6Taken = true;
       flyAway(cat6, onDone);
     },
+    takeRam(onDone) {
+      this.ramTaken = true;
+      flyAway(spareRam, onDone);
+    },
     binAdd(kind) {
-      const obj = kind === 'monitor' ? binMonitor.group : redCoil;
+      const obj = kind === 'monitor' ? binMonitor.group : kind === 'ram' ? binRam : redCoil;
       const restY = obj.position.y;
       obj.visible = true;
       tween(0.45, (k) => {
@@ -1657,8 +2017,45 @@ export function buildWorld(scene) {
       }, () => {
         obj.position.y = restY;
       });
+    },
+    reset() {
+      this.spareTaken = false;
+      this.cat6Taken = false;
+      this.ramTaken = false;
+      spare.visible = true;
+      cat6.visible = true;
+      spareRam.visible = true;
+      binMonitor.group.visible = false;
+      redCoil.visible = false;
+      binRam.visible = false;
     }
   };
+
+  const npcPairs = {
+    jessa: [jessa, jessaSeated],
+    paolo: [paolo, paoloSeated],
+    ken: [ken, kenSeated]
+  };
+
+  function setNpcResolved(name, resolved) {
+    const pair = npcPairs[name];
+    if (!pair) return;
+    const [stand, sit] = pair;
+    if (!resolved) {
+      stand.group.visible = true;
+      sit.group.visible = false;
+      return;
+    }
+    // Brief celebratory wave, then sit back at their working cubicle!
+    const startRot = stand.armR.pivot.rotation.z;
+    tween(0.9, (k) => {
+      stand.armR.pivot.rotation.z = 2.4 + Math.sin(k * Math.PI * 5) * 0.28;
+    }, () => {
+      stand.armR.pivot.rotation.z = startRot;
+      stand.group.visible = false;
+      sit.group.visible = true;
+    });
+  }
 
   function flyAway(obj, onDone) {
     const startPos = obj.position.clone();
@@ -1683,8 +2080,10 @@ export function buildWorld(scene) {
     for (const led of leds) led.update(t);
     for (const h of hints.values()) h.update(t);
     for (const s of screens) s.update(t);
+    if (stationBench.fanSpinning) cpuFan.rotation.y += dt * 18;
 
     for (const npc of npcs) {
+      if (!npc.group.visible) continue;
       const p = npc.group.position;
       const dx = camPos.x - p.x;
       const dz = camPos.z - p.z;
@@ -1719,7 +2118,8 @@ export function buildWorld(scene) {
     colliders,
     interactables,
     hints,
-    stations: { A: stationA, B: stationB, rack },
+    npcs,
+    stations: { A: stationA, B: stationB, C: stationC, rack, bench: stationBench },
     storage,
     poi,
     screens: { ojt: ojtScreen, marco2: marcoScreen2 },
@@ -1741,6 +2141,21 @@ export function buildWorld(scene) {
       ojtPlateMat.map = TX.makeNameplateTexture(`OJT ${name}`, 'IT Support · Day 1');
       ojtPlateMat.needsUpdate = true;
       ojtScreen.setData({ user: name });
+    },
+    setOjtLeader(name, score) {
+      ojtPoster.setLeader(name, score);
+    },
+    setNpcResolved,
+    resetAll() {
+      stationA.reset();
+      stationB.reset();
+      stationC.reset();
+      rack.reset();
+      stationBench.reset();
+      storage.reset();
+      setNpcResolved('jessa', false);
+      setNpcResolved('paolo', false);
+      setNpcResolved('ken', false);
     },
     setQueue(tickets) {
       ojtScreen.setData({ tickets });

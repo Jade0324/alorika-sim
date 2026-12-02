@@ -533,25 +533,31 @@ function drawQueue(ctx, w, h, t, data) {
   ctx.fillText('IT Service Desk · Ticket Queue', w - 12, 22);
   ctx.textAlign = 'left';
   const tickets = data.tickets || [];
+  const count = Math.max(1, tickets.length);
+  const avail = h - 72;
+  const gap = count > 3 ? 5 : 8;
+  const cardH = Math.min(54, Math.floor((avail - gap * (count - 1)) / count));
+  const compact = cardH < 46;
   tickets.forEach((tk, i) => {
-    const y = 56 + i * 62;
-    fillRound(ctx, 10, y, w - 20, 54, 8, '#16223d');
+    const y = 50 + i * (cardH + gap);
+    fillRound(ctx, 10, y, w - 20, cardH, 7, '#16223d');
     const colors = { open: '#ffb020', active: '#3b9cff', progress: '#3b9cff', resolved: '#2ee87a' };
     const col = colors[tk.status] || '#ffb020';
     ctx.fillStyle = col;
-    ctx.fillRect(10, y, 4, 54);
+    ctx.fillRect(10, y, 4, cardH);
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 14px ${FONT}`;
-    ctx.fillText(`#${tk.id}  ${tk.title}`, 24, y + 18);
+    ctx.font = `700 ${compact ? 12 : 14}px ${FONT}`;
+    ctx.fillText(`#${tk.id}  ${tk.title}`, 22, y + cardH * 0.34);
     ctx.fillStyle = '#9fb4dd';
-    ctx.font = `12px ${FONT}`;
-    ctx.fillText(`${tk.employee} · ${tk.location}`, 24, y + 38);
+    ctx.font = `${compact ? 10 : 12}px ${FONT}`;
+    ctx.fillText(`${tk.employee} · ${tk.location}`, 22, y + cardH * 0.72);
     const label = tk.statusLabel || tk.status.toUpperCase();
-    ctx.font = `700 11px ${FONT}`;
-    const lw = ctx.measureText(label).width + 16;
-    fillRound(ctx, w - 20 - lw, y + 16, lw, 22, 11, col);
+    ctx.font = `700 ${compact ? 10 : 11}px ${FONT}`;
+    const lw = ctx.measureText(label).width + 14;
+    const ph = compact ? 18 : 22;
+    fillRound(ctx, w - 18 - lw, y + (cardH - ph) / 2, lw, ph, ph / 2, col);
     ctx.fillStyle = '#0d1424';
-    ctx.fillText(label, w - 12 - lw, y + 28);
+    ctx.fillText(label, w - 11 - lw, y + cardH / 2 + 1);
   });
   ctx.fillStyle = '#5d7299';
   ctx.font = `11px ${FONT}`;
@@ -600,6 +606,144 @@ function drawTerminal(ctx, w, h, t) {
   }
 }
 
+function drawNoSignal(ctx, w, h, t) {
+  ctx.fillStyle = '#060a12';
+  ctx.fillRect(0, 0, w, h);
+  const bx = w / 2 - 120 + Math.sin(t * 0.7) * 18;
+  const by = h / 2 - 44 + Math.cos(t * 0.5) * 10;
+  fillRound(ctx, bx, by, 240, 88, 10, '#102447');
+  ctx.strokeStyle = '#3b9cff';
+  ctx.lineWidth = 2;
+  roundRect(ctx, bx, by, 240, 88, 10);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 20px ${FONT}`;
+  ctx.fillText('NO SIGNAL', bx + 120, by + 32);
+  ctx.fillStyle = '#9fd8ff';
+  ctx.font = `13px ${FONT}`;
+  ctx.fillText('HDMI 1 · Check video cable', bx + 120, by + 60);
+  ctx.textAlign = 'left';
+}
+
+function drawDnsError(ctx, w, h, t) {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  drawBrowserChrome(ctx, w, h, 'https://portal.alorika.local/crm', 'Alorika CRM — Error');
+  // Globe with warning triangle
+  ctx.strokeStyle = '#5f6672';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(68, 108, 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(68, 108, 10, 22, 0, 0, Math.PI * 2);
+  ctx.moveTo(46, 108);
+  ctx.lineTo(90, 108);
+  ctx.stroke();
+  ctx.fillStyle = BRAND.amber;
+  ctx.beginPath();
+  ctx.moveTo(82, 104);
+  ctx.lineTo(98, 130);
+  ctx.lineTo(66, 130);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.font = `800 15px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('!', 82, 126);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#202124';
+  ctx.font = `600 20px ${FONT}`;
+  ctx.fillText("This site can't be reached", 114, 102);
+  ctx.font = `13px ${FONT}`;
+  ctx.fillStyle = '#5f6368';
+  ctx.fillText('portal.alorika.local server IP address could not be found.', 114, 126);
+  ctx.fillText('Ethernet link is UP — check IP lease & DNS cache.', 114, 146);
+  ctx.font = `11px ${MONO}`;
+  ctx.fillStyle = '#c5221f';
+  ctx.fillText('DNS_PROBE_FINISHED_NXDOMAIN  (IPv4: 169.254.88.14 APIPA)', 114, 174);
+  const pulse = Math.floor(t * 2) % 2 === 0;
+  fillRound(ctx, 114, 192, 168, 28, 6, pulse ? BRAND.blue : '#2f6bff');
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 12px ${FONT}`;
+  ctx.fillText('>_ Click screen: Open CLI', 124, 210);
+  // Taskbar shows netOk = true (Layer 1 is connected!)
+  drawTaskbar(ctx, w, h, { netOk: true });
+}
+
+function drawPostError(ctx, w, h, t) {
+  ctx.fillStyle = '#06080f';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#162138';
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillStyle = '#8fd3ff';
+  ctx.font = `700 14px ${MONO}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('ALORIKA UEFI BIOS v4.20 · BENCH DIAGNOSTIC', 12, 17);
+  ctx.font = `13px ${MONO}`;
+  const lines = [
+    ['#d8e4ff', 'CPU : Intel Core i5-12400 @ 2.50GHz ........ OK'],
+    ['#d8e4ff', 'PSU : +12V 12.04V  +5V 5.01V ............... OK'],
+    ['#ff5e6c', 'DRAM: DIMM_A1 PARITY / INIT FAILURE ....... FAIL'],
+    ['#ffb020', 'BEEP: 3 SHORT BEEPS — MEMORY MODULE FAULT'],
+    ['#9fb4dd', 'SLOT B1: 8192 MB DDR4-3200 ................. OK'],
+    ['#ff5e6c', 'SLOT A1: UNRESPONSIVE / FAULTY STICK']
+  ];
+  lines.forEach(([col, txt], i) => {
+    ctx.fillStyle = col;
+    ctx.fillText(txt, 14, 58 + i * 24);
+  });
+  const blink = Math.floor(t * 2.5) % 2 === 0;
+  fillRound(ctx, 14, h - 76, w - 28, 36, 6, blink ? '#7a1220' : '#4a0d16');
+  ctx.fillStyle = '#ffd5da';
+  ctx.font = `700 14px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('HALTED: GROUND ESD & REPLACE DIMM_A1', w / 2, h - 58);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#687ea8';
+  ctx.font = `11px ${MONO}`;
+  ctx.fillText('Bench #1 · Ticket #104 (Mika Ramos — Billing CSR)', 14, h - 18);
+}
+
+function drawPostOk(ctx, w, h, t) {
+  ctx.fillStyle = '#06100c';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#0f2d20';
+  ctx.fillRect(0, 0, w, 34);
+  ctx.fillStyle = '#5dffa0';
+  ctx.font = `700 14px ${MONO}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('ALORIKA UEFI BIOS v4.20 · POST PASSED', 12, 17);
+  ctx.font = `13px ${MONO}`;
+  const lines = [
+    ['#d8ffe9', 'CPU : Intel Core i5-12400 @ 2.50GHz ........ OK'],
+    ['#d8ffe9', 'PSU : +12V 12.04V  +5V 5.01V ............... OK'],
+    ['#5dffa0', 'DRAM: 16384 MB DDR4-3200 DUAL-CHANNEL ...... OK'],
+    ['#5dffa0', 'SLOT A1: 8192 MB DDR4-3200 (NEW) ........... OK'],
+    ['#5dffa0', 'SLOT B1: 8192 MB DDR4-3200 ................. OK'],
+    ['#8fd3ff', 'BOOT: Alorika OS 24.04 LTS — VERIFIED']
+  ];
+  lines.forEach(([col, txt], i) => {
+    ctx.fillStyle = col;
+    ctx.fillText(txt, 14, 58 + i * 24);
+  });
+  const pulse = 0.8 + 0.2 * Math.sin(t * 3);
+  fillRound(ctx, 14, h - 76, w - 28, 36, 6, `rgba(29, 185, 84, ${pulse})`);
+  ctx.fillStyle = '#041a0d';
+  ctx.font = `800 15px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.fillText('✔ POST OK — READY FOR DEPLOYMENT', w / 2, h - 58);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#73b896';
+  ctx.font = `11px ${MONO}`;
+  ctx.fillText('MemTest Quick Pass: 0 errors · Single POST beep confirmed', 14, h - 18);
+}
+
 /**
  * A live monitor screen. Owns its canvas + texture and redraws itself
  * at a mode-appropriate frame rate.
@@ -636,7 +780,11 @@ export class ScreenTexture {
       case 'glitch': return 14;
       case 'boot': return 30;
       case 'terminal': return 4;
+      case 'noSignal':
       case 'noInternet':
+      case 'dnsError':
+      case 'postError':
+      case 'postOk':
       case 'portal':
       case 'queue': return 2;
       case 'desktop': return 0.5;
@@ -657,7 +805,11 @@ export class ScreenTexture {
     ctx.save();
     switch (this.mode) {
       case 'glitch': drawGlitch(ctx, w, h, t, this.data); break;
+      case 'noSignal': drawNoSignal(ctx, w, h, t); break;
       case 'noInternet': drawNoInternet(ctx, w, h, t); break;
+      case 'dnsError': drawDnsError(ctx, w, h, t); break;
+      case 'postError': drawPostError(ctx, w, h, t); break;
+      case 'postOk': drawPostOk(ctx, w, h, t); break;
       case 'portal': drawPortal(ctx, w, h, t, this.data); break;
       case 'desktop': drawDesktop(ctx, w, h, this.data); break;
       case 'queue': drawQueue(ctx, w, h, t, this.data); break;
@@ -902,34 +1054,162 @@ export function makePosterTexture(kind) {
   });
 }
 
+/** Dynamic hallway "OJT OF THE MONTH" poster updated from the live leaderboard. */
+export class OjtPosterTexture {
+  constructor() {
+    this.canvas = makeCanvas(384, 512);
+    this.ctx = this.canvas.getContext('2d');
+    this.texture = canvasTexture(this.canvas);
+    this.setLeader(null, 0);
+  }
+
+  setLeader(name, score = 0) {
+    const { ctx } = this;
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#0c1528');
+    g.addColorStop(1, '#15223d');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 384, 512);
+    ctx.strokeStyle = 'rgba(25,194,181,0.45)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(10, 10, 364, 492);
+    ctx.fillStyle = BRAND.orange;
+    ctx.font = `800 14px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('ALORIKA IT SUPPORT HUB', 192, 42);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 32px ${FONT}`;
+    ctx.fillText('OJT OF THE MONTH', 192, 82);
+
+    fillRound(ctx, 72, 114, 240, 240, 18, '#1a2a4a');
+    ctx.strokeStyle = name ? '#ffcf3f' : 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, 72, 114, 240, 240, 18);
+    ctx.stroke();
+
+    if (name) {
+      const initials = name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0].toUpperCase())
+        .join('');
+      const cg = ctx.createLinearGradient(132, 150, 252, 270);
+      cg.addColorStop(0, '#ffcf3f');
+      cg.addColorStop(1, '#ff7a00');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(192, 214, 62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1b0d00';
+      ctx.font = `900 46px ${FONT}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials || '★', 192, 216);
+      fillRound(ctx, 132, 294, 120, 32, 16, '#ffcf3f');
+      ctx.fillStyle = '#1b0d00';
+      ctx.font = `800 16px ${FONT}`;
+      ctx.fillText('#1 LEADER', 192, 310);
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 26px ${FONT}`;
+      ctx.fillText(name.slice(0, 20), 192, 404);
+      ctx.fillStyle = '#5dffa0';
+      ctx.font = `700 20px ${FONT}`;
+      ctx.fillText(`${score} pts`, 192, 438);
+      ctx.fillStyle = '#9fb4dd';
+      ctx.font = `14px ${FONT}`;
+      ctx.fillText('Beat this score to take the crown!', 192, 474);
+    } else {
+      ctx.fillStyle = '#3c4c6b';
+      ctx.beginPath();
+      ctx.arc(192, 204, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(122, 266, 140, 68);
+      ctx.fillStyle = BRAND.orange;
+      ctx.font = `800 72px ${FONT}`;
+      ctx.fillText('?', 192, 230);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 24px ${FONT}`;
+      ctx.fillText('Could be YOU.', 192, 408);
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = `15px ${FONT}`;
+      ctx.fillText('Close tickets fast. Zero mistakes.', 192, 444);
+    }
+    ctx.textAlign = 'left';
+    this.texture.needsUpdate = true;
+  }
+}
+
+export function makeMotherboardTexture() {
+  const c = makeCanvas(512, 512);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#14332a';
+  ctx.fillRect(0, 0, 512, 512);
+  // copper trace grid
+  ctx.strokeStyle = 'rgba(62, 168, 128, 0.28)';
+  ctx.lineWidth = 2;
+  for (let i = 20; i < 500; i += 24) {
+    ctx.beginPath();
+    ctx.moveTo(i, 16);
+    ctx.lineTo(i, 496);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(16, i);
+    ctx.lineTo(496, i);
+    ctx.stroke();
+  }
+  // solder pads
+  ctx.fillStyle = '#c8a552';
+  for (let y = 32; y < 480; y += 48) {
+    for (let x = 32; x < 480; x += 48) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = '#d7efe5';
+  ctx.font = `700 18px ${MONO}`;
+  ctx.fillText('ALK-MB450 PRO', 24, 42);
+  ctx.font = `700 14px ${MONO}`;
+  ctx.fillStyle = '#ffcf5c';
+  ctx.fillText('DIMM_A1', 310, 62);
+  ctx.fillText('DIMM_B1', 392, 62);
+  ctx.fillStyle = '#8fd3ff';
+  ctx.fillText('CPU_FAN1', 120, 466);
+  ctx.fillText('BIOS_SPK', 310, 466);
+  return canvasTexture(c);
+}
+
 export function makeWhiteboardTexture() {
   const c = makeCanvas(768, 384);
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fbfcfd';
   ctx.fillRect(0, 0, 768, 384);
-  ctx.font = `italic 700 34px "Comic Sans MS", "Segoe Print", ${FONT}`;
+  ctx.font = `italic 700 32px "Comic Sans MS", "Segoe Print", ${FONT}`;
   ctx.fillStyle = '#1450d8';
-  ctx.fillText('OJT Golden Rules', 30, 52);
-  ctx.font = `italic 24px "Comic Sans MS", "Segoe Print", ${FONT}`;
+  ctx.fillText('OJT Golden Rules', 28, 46);
+  ctx.font = `italic 21px "Comic Sans MS", "Segoe Print", ${FONT}`;
   const rules = [
     ['#111827', '1. Unplug cables BEFORE removing hardware'],
     ['#111827', '2. No internet? Check Layer 1 (cables) first'],
-    ['#111827', '3. Power cycle = OFF → wait → ON'],
-    ['#111827', '4. Defective units go to the RMA bin'],
-    ['#d62828', '5. Always update the ticket!']
+    ['#111827', '3. Link UP but no site? Check IP / DNS (Layer 3)'],
+    ['#111827', '4. Power cycle = OFF → wait 2 s → ON'],
+    ['#111827', '5. Ground ESD strap BEFORE opening a PC'],
+    ['#d62828', '6. Defective parts go to RMA — update tickets!']
   ];
   rules.forEach(([col, r], i) => {
     ctx.fillStyle = col;
-    ctx.fillText(r, 34, 104 + i * 44);
+    ctx.fillText(r, 30, 92 + i * 44);
   });
   ctx.strokeStyle = BRAND.orange;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.ellipse(640, 300, 90, 50, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(655, 326, 86, 40, -0.08, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fillStyle = BRAND.orange;
-  ctx.font = `italic 700 22px "Comic Sans MS", "Segoe Print", ${FONT}`;
-  ctx.fillText('Kaya mo yan!', 575, 307);
+  ctx.font = `italic 700 20px "Comic Sans MS", "Segoe Print", ${FONT}`;
+  ctx.fillText('Kaya mo yan!', 596, 332);
   return canvasTexture(c);
 }
 

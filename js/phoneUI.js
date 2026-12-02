@@ -33,10 +33,10 @@ const ICONS = {
   monitor: `<svg viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="32" rx="3" fill="#1b1f26"/><rect x="9" y="13" width="46" height="26" rx="1" fill="url(#gScreen)"/><rect x="29" y="42" width="6" height="8" fill="#2c323c"/><rect x="20" y="50" width="24" height="4" rx="2" fill="#1b1f26"/><defs><linearGradient id="gScreen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1450d8"/><stop offset="1" stop-color="#19c2b5"/></linearGradient></defs></svg>`,
   'monitor-bad': `<svg viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="32" rx="3" fill="#1b1f26"/><rect x="9" y="13" width="46" height="26" fill="#0b1a12"/><g fill="#29ff6a"><rect x="14" y="13" width="2" height="26"/><rect x="22" y="13" width="1" height="26"/><rect x="31" y="13" width="3" height="26"/><rect x="43" y="13" width="1" height="26"/><rect x="49" y="13" width="2" height="26"/></g><rect x="29" y="42" width="6" height="8" fill="#2c323c"/><rect x="20" y="50" width="24" height="4" rx="2" fill="#1b1f26"/><circle cx="52" cy="12" r="9" fill="#ff3b3b"/><text x="52" y="16" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">!</text></svg>`,
   cable: `<svg viewBox="0 0 64 64"><circle cx="30" cy="32" r="17" fill="none" stroke="#2f6bff" stroke-width="6"/><circle cx="30" cy="32" r="9" fill="none" stroke="#2f6bff" stroke-width="5" opacity=".75"/><rect x="44" y="40" width="12" height="9" rx="2" fill="#dfe9f2" stroke="#2f6bff" stroke-width="2"/></svg>`,
-  'cable-bad': `<svg viewBox="0 0 64 64"><circle cx="30" cy="32" r="17" fill="none" stroke="#d62828" stroke-width="6" stroke-dasharray="70 8"/><path d="M44 42l4 2-2 4 5 1-1 5" stroke="#ffb020" stroke-width="2.5" fill="none"/><path d="M46 40l7-3M47 43l8 1M46 46l6 5" stroke="#ff9a3c" stroke-width="1.5"/></svg>`
+  'cable-bad': `<svg viewBox="0 0 64 64"><circle cx="30" cy="32" r="17" fill="none" stroke="#d62828" stroke-width="6" stroke-dasharray="70 8"/><path d="M44 42l4 2-2 4 5 1-1 5" stroke="#ffb020" stroke-width="2.5" fill="none"/><path d="M46 40l7-3M47 43l8 1M46 46l6 5" stroke="#ff9a3c" stroke-width="1.5"/></svg>`,
+  ram: `<svg viewBox="0 0 64 64"><rect x="6" y="20" width="52" height="22" rx="3" fill="#1450d8"/><rect x="12" y="25" width="8" height="10" rx="1" fill="#0d1424"/><rect x="23" y="25" width="8" height="10" rx="1" fill="#0d1424"/><rect x="34" y="25" width="8" height="10" rx="1" fill="#0d1424"/><rect x="45" y="25" width="8" height="10" rx="1" fill="#0d1424"/><rect x="8" y="42" width="48" height="4" fill="#ffcf3f"/></svg>`,
+  'ram-bad': `<svg viewBox="0 0 64 64"><rect x="6" y="20" width="52" height="22" rx="3" fill="#9c2228"/><rect x="12" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="23" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="34" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="8" y="42" width="48" height="4" fill="#c99e36"/><circle cx="52" cy="14" r="9" fill="#ff3b3b"/><text x="52" y="18" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">!</text></svg>`
 };
-
-const APP_TITLES = { tickets: 'Tickets', chat: 'Senior Tech', map: 'Fast Travel', inventory: 'Inventory' };
 
 /* ================================================================== */
 /* Phone                                                              */
@@ -64,9 +64,16 @@ export class PhoneUI {
     );
     this.el.querySelectorAll('.app-back').forEach((b) => b.addEventListener('click', () => this.goHome()));
     $('#phone-notif').addEventListener('click', () => this.openApp('chat'));
+    $('#chat-replies').querySelectorAll('[data-reply]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.ctx.audio.tap();
+        this.ctx.tickets.handleChatReply(b.dataset.reply);
+      })
+    );
 
     const { bus } = ctx;
     bus.on('chat:message', (m) => this.enqueue(m));
+    bus.on('chat:user', (m) => this.appendUserMessage(m));
     bus.on('inventory:changed', () => this.renderInventory());
     bus.on('ticket:updated', () => this.renderTickets());
     bus.on('ticket:tracked', () => this.renderTickets());
@@ -93,6 +100,7 @@ export class PhoneUI {
     this.el.setAttribute('aria-hidden', String(!open));
     this.toggleBtn.classList.toggle('hidden-btn', open);
     if (open) {
+      if (document.pointerLockElement) document.exitPointerLock();
       this.ctx.audio.phoneOpen();
       this.hideNotif();
       this.renderTickets();
@@ -161,6 +169,15 @@ export class PhoneUI {
       this.updateBadges();
       if (!this.isOpen) this.showNotif(text);
     }
+  }
+
+  appendUserMessage({ text }) {
+    const body = $('#chat-body');
+    const row = document.createElement('div');
+    row.className = 'msg-row me';
+    row.innerHTML = `<div class="bubble">${rich(text)}<span class="time">${clock()}</span></div>`;
+    body.insertBefore(row, $('#chat-typing'));
+    this.scrollChat();
   }
 
   scrollChat() {
@@ -299,11 +316,13 @@ export class PhoneUI {
       })
       .join('');
     const markers = [
-      { id: '101', x: -6, z: 6.6 },
-      { id: '102', x: 6, z: 6.6 },
-      { id: '103', x: 6, z: -10.4 }
+      { id: '101', x: -6.8, z: 6.7 },
+      { id: '102', x: 6.0, z: 6.7 },
+      { id: '103', x: 6.0, z: -10.4 },
+      { id: '104', x: 9.8, z: -4.2 },
+      { id: '105', x: -3.5, z: 6.7 }
     ]
-      .map((m) => `<g class="map-ticket" id="map-tk-${m.id}" transform="translate(${m.x} ${m.z})"><circle r="1.05"/><text y="0.38" text-anchor="middle">${m.id}</text></g>`)
+      .map((m) => `<g class="map-ticket" id="map-tk-${m.id}" transform="translate(${m.x} ${m.z})"><circle r="1.0"/><text y="0.35" text-anchor="middle">${m.id}</text></g>`)
       .join('');
     svg.innerHTML = `
       ${zoneRects}
@@ -347,8 +366,16 @@ export class PhoneUI {
     const { player, tickets } = this.ctx;
     const deg = (-player.yaw * 180) / Math.PI;
     $('#map-player').setAttribute('transform', `translate(${player.pos.x.toFixed(2)} ${player.pos.z.toFixed(2)}) rotate(${deg.toFixed(1)})`);
-    for (const t of tickets.ticketsView()) {
-      const el = document.getElementById(`map-tk-${t.id}`);
+    const active = new Map(tickets.ticketsView().map((t) => [t.id, t]));
+    for (const id of ['101', '102', '103', '104', '105']) {
+      const el = document.getElementById(`map-tk-${id}`);
+      if (!el) continue;
+      const t = active.get(id);
+      if (!t) {
+        el.style.display = 'none';
+        continue;
+      }
+      el.style.display = '';
       el.setAttribute('class', `map-ticket ${t.status === 'resolved' ? 'resolved' : t.tracked ? 'tracked' : ''}`);
     }
   }
@@ -368,8 +395,13 @@ export class Hud {
     this.root = $('#hud');
     this.tooltip = $('#tooltip');
     this.lastTimerText = '';
+    this.lastSlaText = '';
     this.summaryContinue = null;
     this.countdownTimer = null;
+    this.testerTimer = null;
+    this.testerConfig = null;
+    this.termHandler = null;
+    this.termTicket = null;
 
     $('#wb-exit').addEventListener('click', () => this.ctx.workbench.exit());
     $('#sum-continue').addEventListener('click', () => {
@@ -380,8 +412,34 @@ export class Hud {
     });
     $('#lb-close').addEventListener('click', () => this.closeModal('#leaderboard-modal'));
     $('#help-close').addEventListener('click', () => this.closeModal('#help-modal'));
+    $('#whiteboard-close').addEventListener('click', () => this.closeModal('#whiteboard-modal'));
+    $('#tester-close').addEventListener('click', () => this.closeCableTester());
+    $('#tester-rerun').addEventListener('click', () => {
+      if (this.testerConfig) this.showCableTester(this.testerConfig);
+    });
+    $('#term-close').addEventListener('click', () => this.closeTerminal());
+    $('#term-chips').querySelectorAll('[data-cmd]').forEach((b) =>
+      b.addEventListener('click', () => this.submitTerminal(b.dataset.cmd))
+    );
+    $('#term-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = $('#term-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = '';
+      this.submitTerminal(val);
+    });
     $('#final-leaderboard').addEventListener('click', () => this.showLeaderboard());
+    $('#final-next-wave').addEventListener('click', () => {
+      this.closeModal('#final-modal');
+      this.ctx.tickets.startShiftWave();
+    });
+    $('#final-shift').addEventListener('click', () => {
+      this.closeModal('#final-modal');
+      this.ctx.tickets.start('shift');
+    });
     $('#final-restart').addEventListener('click', () => window.location.reload());
+    $('#btn-fps').addEventListener('click', () => this.ctx.toggleFps());
     $('#btn-help').addEventListener('click', () => this.toggleHelp());
     $('#btn-mute').addEventListener('click', () => this.ctx.toggleMute());
   }
@@ -396,12 +454,28 @@ export class Hud {
     $('#btn-mute').setAttribute('aria-pressed', String(muted));
   }
 
+  setFps(active) {
+    $('#btn-fps').classList.toggle('active', active);
+    $('#btn-fps').setAttribute('aria-pressed', String(active));
+    $('#crosshair').classList.toggle('show', active);
+  }
+
   /* ---------------- objective card ---------------- */
 
-  setObjective({ id, title, text, sub, progress, mistakes }) {
+  setObjective({ id, title, text, sub, progress, mistakes, mode = 'guided', wave = 0 }) {
     $('#hud-ticket').textContent = id ? `#${id}` : '—';
     $('#hud-ticket').classList.toggle('none', !id);
     $('#hud-title').textContent = title;
+    const pill = $('#hud-mode-pill');
+    if (mode === 'pro') {
+      pill.textContent = 'PRO ×1.25';
+      pill.className = 'oc-mode';
+    } else if (mode === 'shift') {
+      pill.textContent = `SHIFT W${wave || 1}`;
+      pill.className = 'oc-mode shift';
+    } else {
+      pill.className = 'oc-mode hidden';
+    }
     const obj = $('#hud-objective');
     if (obj.textContent !== text) {
       obj.textContent = text;
@@ -414,12 +488,67 @@ export class Hud {
     $('#hud-mistakes').textContent = String(mistakes);
   }
 
-  setTimer(seconds) {
+  setTimer(seconds, slaLeft = null) {
     const txt = formatTime(seconds);
     if (txt !== this.lastTimerText) {
       this.lastTimerText = txt;
       $('#hud-timer').textContent = txt;
     }
+    const slaWrap = $('#hud-sla-wrap');
+    if (slaLeft == null) {
+      slaWrap.classList.add('hidden');
+      return;
+    }
+    slaWrap.classList.remove('hidden');
+    const stxt = slaLeft <= 0 ? 'BREACH' : formatTime(slaLeft);
+    if (stxt !== this.lastSlaText) {
+      this.lastSlaText = stxt;
+      $('#hud-sla').textContent = stxt;
+    }
+    slaWrap.classList.toggle('warn', slaLeft > 20 && slaLeft <= 45);
+    slaWrap.classList.toggle('danger', slaLeft <= 20);
+  }
+
+  setDistance(meters) {
+    const wrap = $('#hud-dist-wrap');
+    if (meters == null || meters < 1.2) {
+      wrap.classList.add('hidden');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    $('#hud-dist').textContent = `${Math.round(meters)}m`;
+  }
+
+  setCarry(items) {
+    const el = $('#carry-pill');
+    if (!items || !items.length) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    const hasBad = items.some((i) => i.bad);
+    el.classList.toggle('bad', hasBad);
+    el.innerHTML = `${hasBad ? '⚠' : '📦'} Carrying: <b>${escapeHtml(items.map((i) => i.name).join(' + '))}</b>`;
+  }
+
+  setCoffee(secondsLeft) {
+    const el = $('#coffee-pill');
+    if (!secondsLeft || secondsLeft <= 0) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.classList.remove('hidden');
+    $('#coffee-timer').textContent = `${Math.ceil(secondsLeft)}s`;
+  }
+
+  callout(text, tone = 'ok') {
+    const host = $('#callouts');
+    const el = document.createElement('div');
+    el.className = `callout ${tone}`;
+    el.textContent = text;
+    host.appendChild(el);
+    while (host.children.length > 3) host.firstChild.remove();
+    setTimeout(() => el.remove(), 1750);
   }
 
   setLocation(name) {
@@ -475,17 +604,41 @@ export class Hud {
 
   /* ---------------- workbench ---------------- */
 
-  showWorkbench(station, onView, onExit) {
+  showWorkbench(station, onView) {
     $('#wb-station').textContent = station.title;
     const views = $('#wb-views');
     views.innerHTML = Object.entries(station.views)
       .map(([key, v], i) => `<button class="wb-view" data-view="${key}"><kbd>${i + 1}</kbd>${escapeHtml(v.label)}</button>`)
       .join('');
     views.querySelectorAll('.wb-view').forEach((b) => b.addEventListener('click', () => onView(b.dataset.view)));
-    this.onWorkbenchExit = onExit;
+    this.updateWorkbenchTools(station.key);
     $('#workbench-bar').classList.add('show');
     $('#wb-vignette').classList.add('show');
     $('#controls-hint').classList.add('hidden');
+  }
+
+  updateWorkbenchTools(stationKey) {
+    const box = $('#wb-tools');
+    if (!box) return;
+    const btns = [];
+    if (stationKey === 'B' || stationKey === 'C') {
+      btns.push('<button type="button" class="wb-tool" data-tool="tester">&#128268; Cable Tester</button>');
+    }
+    if (stationKey === 'C') {
+      btns.push('<button type="button" class="wb-tool" data-tool="terminal">&gt;_ IT Terminal</button>');
+    }
+    if (stationKey === 'bench') {
+      btns.push('<button type="button" class="wb-tool" data-tool="post">&#128266; Replay POST Beeps</button>');
+    }
+    box.innerHTML = btns.join('');
+    box.querySelectorAll('[data-tool]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const tool = b.dataset.tool;
+        if (tool === 'tester') this.ctx.tickets.openCableTester();
+        else if (tool === 'terminal') this.ctx.tickets.openTerminal();
+        else if (tool === 'post') this.ctx.audio.postFail();
+      })
+    );
   }
 
   setWorkbenchView(key) {
@@ -496,6 +649,95 @@ export class Hud {
     $('#workbench-bar').classList.remove('show');
     $('#wb-vignette').classList.remove('show');
     $('#controls-hint').classList.remove('hidden');
+  }
+
+  /* ---------------- interactive tools: Cable Tester & Terminal ---------------- */
+
+  showCableTester(cfg) {
+    this.testerConfig = cfg;
+    clearInterval(this.testerTimer);
+    $('#tester-label').textContent = cfg.label;
+    const mkRow = (id) => {
+      $(id).innerHTML = Array.from({ length: 8 }, (_, i) => `<div class="t-pin" data-p="${i}"><i></i><span>${i + 1}</span></div>`).join('');
+    };
+    mkRow('#tester-tx');
+    mkRow('#tester-rx');
+    const res = $('#tester-result');
+    res.className = 'tester-result';
+    res.textContent = 'Scanning wire pairs 1–8…';
+    this.openModal('#tester-modal');
+
+    const txPins = [...document.querySelectorAll('#tester-tx .t-pin')];
+    const rxPins = [...document.querySelectorAll('#tester-rx .t-pin')];
+    let idx = 0;
+    this.testerTimer = setInterval(() => {
+      txPins.forEach((p) => p.classList.remove('active'));
+      rxPins.forEach((p) => p.classList.remove('active'));
+      if (idx >= 8) {
+        clearInterval(this.testerTimer);
+        const allOk = cfg.pins.every((v) => v === 1);
+        res.className = `tester-result ${allOk ? 'ok' : 'fail'}`;
+        res.textContent = cfg.summary;
+        if (cfg.onDone) cfg.onDone();
+        return;
+      }
+      const state = cfg.pins[idx]; // 1=ok, 0=open, -1=short
+      txPins[idx].classList.add('active', 'ok');
+      rxPins[idx].classList.add('active', state === 1 ? 'ok' : state === 0 ? 'open' : 'short');
+      this.ctx.audio.testerBeep(state === 1);
+      idx += 1;
+    }, 185);
+  }
+
+  closeCableTester() {
+    clearInterval(this.testerTimer);
+    this.closeModal('#tester-modal');
+  }
+
+  showTerminal(ticket, { onCommand }) {
+    this.termTicket = ticket;
+    this.termHandler = onCommand;
+    const log = $('#term-log');
+    if (!ticket.flags.termInited) {
+      ticket.flags.termInited = true;
+      log.innerHTML = `<div class="term-line info">Alorika OS [Version 24.04] — IT Diagnostic Shell</div><div class="term-line info">Type 'help' or click a command chip below to diagnose and repair DNS/DHCP.</div>`;
+    }
+    this.syncTerminalSteps();
+    this.openModal('#terminal-modal');
+    setTimeout(() => $('#term-input').focus(), 80);
+  }
+
+  syncTerminalSteps() {
+    if (!this.termTicket) return;
+    const f = this.termTicket.flags;
+    const map = { ip: !!f.cmdIp, flush: !!f.cmdFlush, renew: !!f.cmdRenew, ping: !!f.cmdPing };
+    document.querySelectorAll('#term-steps [data-tstep]').forEach((el) => {
+      el.classList.toggle('done', !!map[el.dataset.tstep]);
+    });
+  }
+
+  submitTerminal(cmd) {
+    if (!this.termHandler) return;
+    const log = $('#term-log');
+    const cmdLine = document.createElement('div');
+    cmdLine.className = 'term-line cmd';
+    cmdLine.textContent = `C:\\Alorika\\IT> ${cmd}`;
+    log.appendChild(cmdLine);
+    const out = this.termHandler(cmd);
+    if (out && out.lines) {
+      for (const line of out.lines) {
+        const el = document.createElement('div');
+        el.className = `term-line ${out.tone || ''}`;
+        el.textContent = line;
+        log.appendChild(el);
+      }
+    }
+    log.scrollTop = log.scrollHeight;
+    this.syncTerminalSteps();
+  }
+
+  closeTerminal() {
+    this.closeModal('#terminal-modal');
   }
 
   showCountdown(seconds, onDone, onTick) {
@@ -536,6 +778,7 @@ export class Hud {
   /* ---------------- modals ---------------- */
 
   openModal(sel) {
+    if (document.pointerLockElement) document.exitPointerLock();
     $(sel).classList.add('show');
     this.ctx.state.modalOpen = document.querySelectorAll('.modal.show').length > 0;
     this.hideTooltip();
@@ -555,7 +798,7 @@ export class Hud {
     else this.openModal('#help-modal');
   }
 
-  showSummary({ def, time, mistakes, score }, onContinue) {
+  showSummary({ def, time, mistakes, score, slaMet = null }, onContinue) {
     this.summaryContinue = onContinue;
     $('#sum-title').textContent = `#${def.id} · ${def.title}`;
     $('#sum-employee').textContent = `${def.employee} · ${ZONES[def.zone].name}`;
@@ -571,8 +814,11 @@ export class Hud {
       ['Flawless bonus', 'Zero mistakes', score.flawless],
       ['Express bonus', 'Under 60% of par', score.express]
     ];
+    if (score.diagBonus > 0) rows.push([slaMet ? 'SLA & Diagnostic bonus' : 'Diagnostic tool bonus', slaMet ? 'Resolved within SLA' : 'Verified with tool', score.diagBonus]);
+    if (score.hintPenalty > 0) rows.push(['Pro hints used', 'Requested Sir Marco hints', -score.hintPenalty]);
+    if (score.proBonus > 0) rows.push(['Pro Tech bonus', '×1.25 unassisted multiplier', score.proBonus]);
     $('#sum-breakdown').innerHTML = rows
-      .map(([label, note, pts]) => `<div class="row ${pts ? '' : 'zero'}"><span>${label}<small>${note}</small></span><b>+${pts}</b></div>`)
+      .map(([label, note, pts]) => `<div class="row ${pts ? '' : 'zero'}"><span>${label}<small>${note}</small></span><b>${pts >= 0 ? `+${pts}` : pts}</b></div>`)
       .join('');
     const save = $('#sum-save');
     save.className = 'sum-save saving';
@@ -605,15 +851,26 @@ export class Hud {
   }
 
   showFinal(stats) {
+    const isShift = stats.mode === 'shift';
+    $('#final-kicker').textContent = isShift ? `LIVE SHIFT · WAVE ${stats.shiftWave} CLEARED` : stats.mode === 'pro' ? 'PRO TECH SHIFT COMPLETE' : 'SHIFT COMPLETE';
     $('#final-name').textContent = stats.name;
+    $('#final-sub').textContent = isShift
+      ? `SLA streak: ${stats.shiftStreak} · Keep the queue moving for the next wave!`
+      : `All ${stats.tickets.length} tickets resolved. Here’s your OJT performance report.`;
     this.countUp($('#final-score'), stats.totalScore);
     $('#final-time').textContent = formatTime(stats.totalTime);
     $('#final-mistakes').textContent = String(stats.totalMistakes);
-    $('#final-rank').textContent = stats.rank ? `#${stats.rank}` : stats.source === 'mysql' ? '—' : 'Offline';
+    this.updateFinalRank(stats);
     $('#final-tickets').innerHTML = stats.tickets
       .map((t) => `<div class="ft-row"><span>#${t.id} ${escapeHtml(t.title)}</span><span>${formatTime(t.time)}</span><b data-grade="${t.score.grade}">${t.score.grade}</b><b>${t.score.total}</b></div>`)
       .join('');
+    $('#final-next-wave').classList.toggle('hidden', !isShift);
+    $('#final-shift').classList.toggle('hidden', isShift);
     this.openModal('#final-modal');
+  }
+
+  updateFinalRank(stats) {
+    $('#final-rank').textContent = stats.rank ? `#${stats.rank}` : stats.source === 'pending' ? 'Saving…' : stats.source === 'mysql' ? '—' : 'Offline';
   }
 
   async showLeaderboard() {
@@ -631,7 +888,7 @@ export class Hud {
       ? entries
           .map((e, i) => {
             const medal = ['🥇', '🥈', '🥉'][i] || i + 1;
-            return `<tr class="${e.name.toLowerCase() === me ? 'me' : ''}"><td>${medal}</td><td>${escapeHtml(e.name)}</td><td>${e.tickets_completed}/3</td><td>${formatTime(e.total_time)}</td><td><b>${e.total_score}</b></td></tr>`;
+            return `<tr class="${e.name.toLowerCase() === me ? 'me' : ''}"><td>${medal}</td><td>${escapeHtml(e.name)}</td><td>${e.tickets_completed}/5</td><td>${formatTime(e.total_time)}</td><td><b>${e.total_score}</b></td></tr>`;
           })
           .join('')
       : '<tr><td colspan="5" class="lb-empty">No scores yet — be the first OJT on the board!</td></tr>';

@@ -34,6 +34,7 @@
       <div class="oc-head">
         <span class="oc-badge" id="hud-ticket">#101</span>
         <span class="oc-title" id="hud-title">Faulty Monitor</span>
+        <span class="oc-mode hidden" id="hud-mode-pill">PRO</span>
       </div>
       <div class="oc-label">CURRENT OBJECTIVE</div>
       <div class="oc-objective" id="hud-objective">&nbsp;</div>
@@ -44,6 +45,10 @@
           <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>
           <span id="hud-timer">00:00</span>
         </div>
+        <div class="stat sla hidden" id="hud-sla-wrap" title="Live Shift SLA remaining">
+          <svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+          <span id="hud-sla">02:00</span>
+        </div>
         <div class="stat mistakes" id="hud-mistakes-wrap" title="Mistakes on this ticket">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>
           <span id="hud-mistakes">0</span>
@@ -52,15 +57,28 @@
           <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
           <span id="hud-location">IT Hub</span>
         </div>
+        <div class="stat dist hidden" id="hud-dist-wrap" title="Distance to active objective">
+          <span id="hud-dist">0m</span>
+        </div>
       </div>
     </div>
 
     <div class="top-right">
+      <button id="btn-fps" class="round-btn" title="FPS Mouse Look (F)" aria-label="Toggle FPS mouse look" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="#fff"/></svg>
+      </button>
       <button id="btn-help" class="round-btn" title="Help (H)" aria-label="Help">?</button>
       <button id="btn-mute" class="round-btn" title="Mute (M)" aria-label="Toggle sound" aria-pressed="false">
         <svg class="snd-on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
         <svg class="snd-off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
       </button>
+    </div>
+
+    <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+    <div id="callouts" class="callouts" aria-live="polite"></div>
+    <div id="status-pills" class="status-pills">
+      <div id="coffee-pill" class="status-pill coffee hidden">&#9749; Espresso Boost <b id="coffee-timer">30s</b></div>
+      <div id="carry-pill" class="status-pill carry hidden"></div>
     </div>
 
     <div id="tooltip" class="tooltip"><div class="tt-title"></div><div class="tt-sub"></div></div>
@@ -74,6 +92,7 @@
         <span class="wb-hint">Scroll to zoom &middot; <kbd>V</kbd> switch view</span>
       </div>
       <div id="wb-views" class="wb-views"></div>
+      <div id="wb-tools" class="wb-tools"></div>
       <button id="wb-exit" class="wb-exit">Exit Workbench <kbd>ESC</kbd></button>
     </div>
 
@@ -85,7 +104,7 @@
     <div id="mistake-vignette" class="mistake-vignette"></div>
     <div id="controls-hint" class="controls-hint">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk</span>
-      <span><kbd>Drag</kbd> look</span>
+      <span><kbd>Drag</kbd> / <kbd>F</kbd> look</span>
       <span><kbd>Click</kbd> interact</span>
       <span><kbd>TAB</kbd> phone</span>
       <span><kbd>H</kbd> help</span>
@@ -168,6 +187,12 @@
               <div class="chat-day">Today &middot; Alorika IT</div>
               <div class="msg-row typing" id="chat-typing"><div class="avatar">SM</div><div class="bubble"><span class="dots"><i></i><i></i><i></i></span></div></div>
             </div>
+            <div class="chat-replies" id="chat-replies">
+              <button type="button" data-reply="hint">Hint &#128161;</button>
+              <button type="button" data-reply="symptom">Symptoms &#128269;</button>
+              <button type="button" data-reply="rule">IT Rule &#128216;</button>
+              <button type="button" data-reply="ack">Got it! &#128170;</button>
+            </div>
           </section>
 
           <!-- Map -->
@@ -209,7 +234,21 @@
           <div class="brand-sub">Tech Support Simulator</div>
         </div>
       </div>
-      <p class="start-lead">Day 1 of your On-the-Job Training. Three tickets are waiting in the queue: a dead monitor, a broken LAN connection and a flapping network switch. Sir Marco will guide you &mdash; fix them fast and without mistakes.</p>
+      <p class="start-lead">Day 1 of your On-the-Job Training. Five hands-on tickets await: a dead monitor, a frayed LAN cable, a flapping network switch, a PC failing RAM POST on the ESD bench, and a DNS outage needing CLI repair.</p>
+      <div class="mode-picker" id="mode-picker" role="radiogroup" aria-label="Game mode">
+        <button type="button" class="mode-opt active" data-mode="guided">
+          <b>Guided OJT</b>
+          <small>5 tickets &middot; full hints</small>
+        </button>
+        <button type="button" class="mode-opt" data-mode="pro">
+          <b>Pro Tech <span class="m-tag">&times;1.25</span></b>
+          <small>No hints &middot; bonus score</small>
+        </button>
+        <button type="button" class="mode-opt" data-mode="shift">
+          <b>Live Shift <span class="m-tag hot">SLA</span></b>
+          <small>Randomized urgent waves</small>
+        </button>
+      </div>
       <form id="start-form" autocomplete="off">
         <label for="ojt-name">OJT Name</label>
         <div class="name-row">
@@ -269,9 +308,9 @@
 
   <div id="final-modal" class="modal">
     <div class="card final-card">
-      <div class="sum-kicker">SHIFT COMPLETE</div>
+      <div class="sum-kicker" id="final-kicker">SHIFT COMPLETE</div>
       <h2>Outstanding work, <span id="final-name"></span>!</h2>
-      <p class="card-sub">All three tickets resolved. Here&rsquo;s your OJT performance report.</p>
+      <p class="card-sub" id="final-sub">All tickets resolved. Here&rsquo;s your OJT performance report.</p>
       <div class="final-score"><span id="final-score">0</span><small>total points</small></div>
       <div class="final-stats">
         <div><small>Total time</small><b id="final-time">00:00</b></div>
@@ -281,8 +320,80 @@
       <div id="final-tickets" class="final-tickets"></div>
       <div class="final-actions">
         <button id="final-leaderboard" class="btn ghost">&#127942; Leaderboard</button>
-        <button id="final-restart" class="btn primary">Start New Shift</button>
+        <button id="final-next-wave" class="btn accent hidden">Next Shift Wave &rarr;</button>
+        <button id="final-shift" class="btn accent">Live Shift Mode &rarr;</button>
+        <button id="final-restart" class="btn primary">New Shift</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Interactive RJ45 Cable Tester -->
+  <div id="tester-modal" class="modal">
+    <div class="card tester-card">
+      <div class="card-head">
+        <h2>&#128268; RJ45 Cable Tester</h2>
+        <span class="tester-badge">T568B</span>
+      </div>
+      <p id="tester-label" class="card-sub"></p>
+      <div class="tester-body">
+        <div class="tester-row-label">MAIN UNIT (TX)</div>
+        <div class="tester-leds" id="tester-tx"></div>
+        <div class="tester-row-label">REMOTE UNIT (RX)</div>
+        <div class="tester-leds" id="tester-rx"></div>
+      </div>
+      <div id="tester-result" class="tester-result">Scanning wire pairs 1&ndash;8&hellip;</div>
+      <div class="tester-actions">
+        <button id="tester-rerun" class="btn ghost" type="button">Re-test</button>
+        <button id="tester-close" class="btn primary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive IT Command Prompt (Ticket #105) -->
+  <div id="terminal-modal" class="modal">
+    <div class="card term-card">
+      <div class="term-bar">
+        <div class="term-dots"><i></i><i></i><i></i></div>
+        <span>Alorika IT Command Prompt &mdash; ken-pc (Cubicle A)</span>
+        <button id="term-close" class="term-x" type="button" aria-label="Close terminal">&times;</button>
+      </div>
+      <div class="term-steps" id="term-steps">
+        <span data-tstep="ip">1. ipconfig</span>
+        <span data-tstep="flush">2. /flushdns</span>
+        <span data-tstep="renew">3. /renew</span>
+        <span data-tstep="ping">4. ping portal</span>
+      </div>
+      <div id="term-log" class="term-log"></div>
+      <div class="term-chips" id="term-chips">
+        <button type="button" data-cmd="ipconfig">ipconfig</button>
+        <button type="button" data-cmd="ipconfig /flushdns">ipconfig /flushdns</button>
+        <button type="button" data-cmd="ipconfig /renew">ipconfig /renew</button>
+        <button type="button" data-cmd="ping portal.alorika.local">ping portal.alorika.local</button>
+      </div>
+      <form id="term-form" class="term-form" autocomplete="off">
+        <span class="term-prompt">C:\Alorika\IT&gt;</span>
+        <input id="term-input" type="text" placeholder="Type command or click a chip above..." spellcheck="false">
+        <button type="submit" class="btn primary">Run</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Readable Whiteboard Reference -->
+  <div id="whiteboard-modal" class="modal">
+    <div class="card wb-modal-card">
+      <div class="card-head">
+        <h2>&#128203; OJT Golden Rules</h2>
+        <span class="lb-source mysql">IT Hub Whiteboard</span>
+      </div>
+      <ol class="wb-rules">
+        <li><b>Unplug before removing:</b> Always disconnect Power and HDMI before lifting a monitor off its stand.</li>
+        <li><b>Check Layer 1 first:</b> On network issues, inspect the physical cable and NIC link LED before touching software.</li>
+        <li><b>Link UP = Layer 3:</b> Never unplug a healthy green-LED cable — open the IT Terminal to flush DNS and renew DHCP.</li>
+        <li><b>True cold reset:</b> Power-cycling a switch means <code>OFF &rarr; wait 2 s &rarr; ON</code> so capacitors fully drain.</li>
+        <li><b>Ground ESD first:</b> Always clip on the blue ESD wrist strap before opening a PC case or touching DDR4 RAM.</li>
+        <li><b>RMA &amp; document:</b> Defective hardware goes straight to the yellow RMA / E-Waste bin, and never forget to close your ticket!</li>
+      </ol>
+      <button id="whiteboard-close" class="btn primary wide" type="button">Back to the Floor</button>
     </div>
   </div>
 
@@ -294,22 +405,22 @@
           <h4>Controls</h4>
           <ul>
             <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows &mdash; walk, <kbd>Shift</kbd> to run</li>
-            <li><kbd>Drag</kbd> mouse &mdash; look around (<kbd>Q</kbd>/<kbd>E</kbd> turn)</li>
+            <li><kbd>Drag</kbd> mouse or <kbd>F</kbd> &mdash; look around (<kbd>Q</kbd>/<kbd>E</kbd> turn)</li>
             <li><kbd>Click</kbd> &mdash; interact with highlighted objects</li>
-            <li><kbd>TAB</kbd> / <kbd>P</kbd> &mdash; smartphone</li>
+            <li><kbd>TAB</kbd> / <kbd>P</kbd> &mdash; smartphone (tickets, chat replies, fast travel)</li>
             <li><kbd>V</kbd>, <kbd>1</kbd>/<kbd>2</kbd> &mdash; switch workbench view</li>
-            <li><kbd>ESC</kbd> &mdash; close phone / exit workbench</li>
+            <li><kbd>ESC</kbd> &mdash; close tool / phone / exit workbench</li>
             <li><kbd>M</kbd> mute &middot; <kbd>H</kbd> this help</li>
           </ul>
         </section>
         <section>
           <h4>The job</h4>
           <ul>
-            <li>Follow the <b>objective card</b> (top-left) and the orange <b>waypoint</b>.</li>
-            <li>Click a workstation or the rack to enter <b>Workbench Mode</b>; switch to the <b>Back Panel View</b> to reach ports.</li>
-            <li><b>Cyan rings</b> mark what to click next.</li>
-            <li>Use the phone&rsquo;s <b>Fast Travel</b> app to jump between rooms.</li>
-            <li>Score = speed + accuracy. Every mistake costs 125 points.</li>
+            <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves.</li>
+            <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points.</li>
+            <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Marco in Chat if you need a hint).</li>
+            <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost.</li>
+            <li>Every mistake costs 125 points. Beat #1 to claim the hallway <b>OJT of the Month</b> poster!</li>
           </ul>
         </section>
       </div>

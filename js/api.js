@@ -11,23 +11,28 @@ const LOCAL_KEY = 'alorika_sim_ticket_logs';
 const TIMEOUT_MS = 8000;
 
 /** Scoring rules — mirrored exactly in api/db.php (server is authoritative). */
-export const PAR_TIMES = { '101': 240, '102': 200, '103': 120 };
+export const PAR_TIMES = { '101': 240, '102': 200, '103': 120, '104': 210, '105': 150 };
 
-export function computeScore(ticketCode, timeSeconds, mistakes) {
+export function computeScore(ticketCode, timeSeconds, mistakes, { proMode = false, hintsUsed = 0, diagBonus = 0 } = {}) {
   const par = PAR_TIMES[ticketCode] ?? 180;
   const t = Math.max(1, Math.round(timeSeconds));
   const m = Math.max(0, Math.round(mistakes));
+  const h = Math.max(0, Math.min(10, Math.round(hintsUsed)));
+  const diag = Math.max(0, Math.min(100, Math.round(diagBonus)));
   const accuracy = Math.max(0, 500 - 125 * m);
   const speed = t <= par ? 500 : Math.max(0, Math.round(500 - (t - par) * 2.5));
   const flawless = m === 0 ? 150 : 0;
   const express = t <= par * 0.6 ? 100 : 0;
-  const total = accuracy + speed + flawless + express;
+  const hintPenalty = proMode ? h * 50 : 0;
+  const base = Math.max(0, accuracy + speed + flawless + express + diag - hintPenalty);
+  const proBonus = proMode ? Math.round(base * 0.25) : 0;
+  const total = base + proBonus;
   let grade = 'D';
   if (total >= 1150) grade = 'S';
   else if (total >= 1000) grade = 'A';
   else if (total >= 800) grade = 'B';
   else if (total >= 600) grade = 'C';
-  return { par, time: t, mistakes: m, accuracy, speed, flawless, express, total, grade };
+  return { par, time: t, mistakes: m, accuracy, speed, flawless, express, diagBonus: diag, hintPenalty, proBonus, proMode, total, grade };
 }
 
 async function fetchJson(url, options = {}) {
@@ -98,14 +103,17 @@ function localLeaderboard(limit) {
  * Saves a finished ticket. Resolves with { source: 'mysql'|'local', ... }.
  * Never rejects.
  */
-export async function saveTicketResult({ playerName, ticketCode, ticketTitle, timeSeconds, mistakes }) {
-  const score = computeScore(ticketCode, timeSeconds, mistakes);
+export async function saveTicketResult({ playerName, ticketCode, ticketTitle, timeSeconds, mistakes, proMode = false, hintsUsed = 0, diagBonus = 0 }) {
+  const score = computeScore(ticketCode, timeSeconds, mistakes, { proMode, hintsUsed, diagBonus });
   const payload = {
     player_name: playerName,
     ticket_code: ticketCode,
     ticket_title: ticketTitle,
     time_seconds: score.time,
     mistakes: score.mistakes,
+    pro_mode: !!proMode,
+    hints_used: hintsUsed,
+    diag_bonus: diagBonus,
     score: score.total,
     grade: score.grade
   };

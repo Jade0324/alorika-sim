@@ -21,6 +21,15 @@ $name = clean_name((string) ($input['player_name'] ?? ''));
 $ticketCode = (string) ($input['ticket_code'] ?? '');
 $time = filter_var($input['time_seconds'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 86400]]);
 $mistakes = filter_var($input['mistakes'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 999]]);
+$proMode = !empty($input['pro_mode']);
+$hintsUsed = filter_var($input['hints_used'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 50]]);
+$diagBonus = filter_var($input['diag_bonus'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100]]);
+if ($hintsUsed === false) {
+    $hintsUsed = 0;
+}
+if ($diagBonus === false) {
+    $diagBonus = 0;
+}
 
 $errors = [];
 if (!preg_match('/^.{2,40}$/u', $name)) {
@@ -45,7 +54,7 @@ try {
     json_out(['ok' => false, 'error' => 'database_unavailable', 'message' => 'MySQL is not reachable. Start MySQL in XAMPP or import schema.sql.'], 503);
 }
 
-$score = compute_score($ticketCode, $time, $mistakes);
+$score = compute_score($ticketCode, $time, $mistakes, $proMode, $hintsUsed, $diagBonus);
 
 try {
     $pdo->beginTransaction();
@@ -80,19 +89,18 @@ try {
     json_out(['ok' => false, 'error' => 'save_failed', 'message' => 'Could not save the ticket log.'], 500);
 }
 
-// Player's leaderboard standing after this save.
-$board = $pdo->query('SELECT player_id, total_score FROM (' . leaderboard_sql() . ') lb')->fetchAll();
+// Player's leaderboard standing after this save (same tie-break as get_leaderboard.php).
+$board = $pdo->query(
+    'SELECT player_id, name, total_score, total_time FROM (' . leaderboard_sql() . ') lb
+     ORDER BY total_score DESC, total_time ASC, name ASC'
+)->fetchAll();
 $myTotal = 0;
-foreach ($board as $row) {
+$rank = 1;
+foreach ($board as $idx => $row) {
     if ((int) $row['player_id'] === $playerId) {
         $myTotal = (int) $row['total_score'];
+        $rank = $idx + 1;
         break;
-    }
-}
-$rank = 1;
-foreach ($board as $row) {
-    if ((int) $row['total_score'] > $myTotal) {
-        $rank++;
     }
 }
 
