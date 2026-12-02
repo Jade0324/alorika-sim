@@ -8,7 +8,7 @@ overwriting each other. **Read it before editing; update your lane's section whe
 | Lane | Owner | Files | Others may… |
 |---|---|---|---|
 | **Gameplay milestone**: Training/Pro mode, quick-reply chat, cable tester, tickets #104/#105, living office, shift mode, bug-fix bundle | **Gemini** | `js/tickets.js`, `js/rooms.js`, `js/phoneUI.js`, `js/textures.js`, `js/audio.js`, `js/api.js`, `js/interactions.js`, `css/main.css`, `css/phone.css`, `index.html`, `api/*.php`, `schema.sql`, `assets/textures/*`, `ASSETS.md` | read only |
-| **Voice & audio layer**: ElevenLabs NPC voice barks, spatial voice, captions/speech bubbles, generation tooling | **Claude** | `js/voice.js`, `css/voice.css`, `assets/voice/*`, `tools/*`, `VOICE.md`, `COLLAB.md`, `ROADMAP.md` | read only |
+| **Voice & audio layer + achievements**: ElevenLabs NPC voice barks, spatial voice, captions/speech bubbles, generation tooling, achievements (J) | **Claude** | `js/voice.js`, `js/achievements.js`, `css/voice.css`, `assets/voice/*`, `tools/*`, `VOICE.md`, `COLLAB.md`, `ROADMAP.md` | read only |
 | **Shared entry point** | both | `js/main.js`, `README.md`, `.gitignore` | **small, additive edits only** (add an import / one line); never reformat or reorder |
 
 If you need a change in the other agent's file, **don't make it** — write it under *Requests* below.
