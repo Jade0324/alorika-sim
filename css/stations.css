@@ -305,3 +305,6 @@ body.lab-mode #objective-card { opacity: 0; transform: translateX(-30px); pointe
 .pc-fault-head { display: flex; flex-direction: column; gap: 3px; font-size: 15px; }
 .pc-fault-head span { font-size: 13px; color: #ffcf8f; font-style: italic; }
 .pc-fault-steps { margin: 10px 0 6px; padding-left: 20px; font-size: 12.5px; line-height: 1.55; color: #d6e0f5; }
+
+/* achievements pop up beside (not over) an open training panel */
+body.lab-mode .ach-popup { left: 416px; }
