@@ -92,7 +92,8 @@ Today the chat is scripted, with Gemini's quick replies on top. An LLM would let
 ## 5. Next-session checklist
 
 - [x] Gemini's milestones (modes, #104/#105, graphics, settings) and Claude's Training Center are committed locally.
-- [ ] Play every station once on the target PC (real GPU), then push. Nothing has been pushed since `962ee20`.
+- [x] Pushed to GitHub `main` on 3 Dec 2026 (`c6fff56`: modes, #104/#105, graphics overhaul, Training Center).
+- [ ] Play every station once on the target PC (real GPU) to check feel and frame rate.
 - [ ] Record and add the video tutorials (see `VIDEO.md`).
 - [ ] After the 25 Dec quota reset, generate the Shift Mode, SLA and chaos-event voice barks.
 - [ ] Decide on the "Ask Sir Marco" LLM chat (needs an Anthropic API key and a model choice) and build `api/mentor.php`.
