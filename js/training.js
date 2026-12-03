@@ -32,6 +32,11 @@ export class TrainingCenter {
     this.call = new VideoCall(ctx);
     for (const prefix of ['tv:', 'crimp:', 'pcbuild:']) installDescriber(ctx, prefix);
     this.ready = Promise.all(STATIONS.map((s) => this.load(s)));
+    ctx.bus.on('zone:changed', (zone) => {
+      if (zone !== 'equipment' || this.announced || !ctx.state.started) return;
+      this.announced = true;
+      setTimeout(() => ctx.hud.toast('🔌 New here: the RJ45 Crimping Station and 🖥️ the PC Parts Lab. Click a bench to try them!', 'info', 5200), 900);
+    });
   }
 
   async load({ key, path, name }) {

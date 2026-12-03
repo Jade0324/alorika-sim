@@ -307,7 +307,8 @@ export class VoiceDirector {
     const src = ac.createBufferSource();
     src.buffer = buf;
     const gain = ac.createGain();
-    gain.gain.value = mode === 'space' ? 1.25 : 0.95;
+    const userGain = this.ctx.settings && typeof this.ctx.settings.voiceGain === 'number' ? this.ctx.settings.voiceGain : 1;
+    gain.gain.value = (mode === 'space' ? 1.25 : 0.95) * userGain;
     let chain = src;
     if (mode === 'phone') {
       const hp = ac.createBiquadFilter();
@@ -354,7 +355,8 @@ export class VoiceDirector {
     gain.connect(analyser);
     item.analyser = analyser;
     item.wave = new Uint8Array(analyser.fftSize);
-    item.head = mode === 'space' ? this.headOf(speaker) : null;
+    // lip-sync the speaker's 3D head in person *and* on the phone (Sir Marco's video call shows it)
+    item.head = mode === 'pa' ? null : this.headOf(speaker) || (item.at ? this.headNear(item.at) : null);
     item.source = src;
     item.pos = mode === 'space' ? pos : null;
     this.duck(true);
@@ -398,22 +400,85 @@ export class VoiceDirector {
   headOf(speaker) {
     if (this.heads?.has(speaker)) return this.heads.get(speaker);
     this.heads = this.heads || new Map();
-    const npcAction = { marco: 'npc:marco', jessa: 'npc:jessa', paolo: 'npc:paolo' }[speaker];
+    const npcAction = { marco: 'npc:marco', jessa: 'npc:jessa', paolo: 'npc:paolo', ken: 'npc:ken' }[speaker];
     const entry = npcAction && this.ctx.world.interactables.find((e) => e.action === npcAction);
     let head = null;
     if (entry) {
-      entry.objects[0].traverse((o) => {
-        if (!head && o.isMesh && o.geometry?.type === 'IcosahedronGeometry' && Math.abs((o.geometry.parameters?.radius || 0) - 0.125) < 1e-3) head = o.parent;
-      });
+      // prefer the visible pose (standing vs. seated copies share the entry)
+      const objs = [...entry.objects].sort((a, b) => Number(b.visible) - Number(a.visible));
+      for (const obj of objs) {
+        if (head) break;
+        obj.traverse((o) => {
+          if (!head && o.isMesh && o.geometry?.type === 'IcosahedronGeometry' && Math.abs((o.geometry.parameters?.radius || 0) - 0.125) < 1e-3) head = o.parent;
+        });
+      }
     }
-    this.heads.set(speaker, head);
+    if (!head && speaker === 'marco') {
+      const npc = Array.isArray(this.ctx.world.npcs) && this.ctx.world.npcs.find((n) => n.name === 'marco');
+      head = npc ? npc.head : null;
+    }
+    if (speaker !== 'jessa' && speaker !== 'paolo' && speaker !== 'ken') this.heads.set(speaker, head);
     return head;
+  }
+
+  /** Nearest NPC head to a world position (ambient agents speak from their seat). */
+  headNear(pos) {
+    const npcs = this.ctx.world && this.ctx.world.npcs;
+    if (!Array.isArray(npcs)) return null;
+    let best = null;
+    let bestD = 1.2;
+    const p = new THREE.Vector3();
+    for (const n of npcs) {
+      if (!n.head || !n.group.visible) continue;
+      n.head.getWorldPosition(p);
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = n.head;
+      }
+    }
+    return best;
   }
 
   releaseHead(item) {
     if (item.head) {
       item.head.rotation.x = 0;
       item.head.rotation.z = 0;
+      const mouth = item.head.userData.mouth;
+      if (mouth) mouth.scale.y = 1;
+    }
+  }
+
+  /** Gives every NPC a mouth (it opens with the voice's loudness) and lets them blink. */
+  addFaces() {
+    const npcs = this.ctx.world && this.ctx.world.npcs;
+    if (!Array.isArray(npcs) || this.facesAdded) return;
+    this.facesAdded = true;
+    const geo = new THREE.BoxGeometry(0.042, 0.009, 0.012);
+    const mat = new THREE.MeshBasicMaterial({ color: 0x3b1712 });
+    const now = performance.now() / 1000;
+    for (const n of npcs) {
+      const head = n.head;
+      if (!head || head.userData.mouth) continue;
+      const mouth = new THREE.Mesh(geo, mat);
+      mouth.position.set(0, -0.06, 0.109);
+      mouth.raycast = () => {};
+      head.add(mouth);
+      head.userData.mouth = mouth;
+      head.userData.eyes = head.children.filter((c) => c.isMesh && c.geometry && c.geometry.type === 'SphereGeometry' && Math.abs((c.geometry.parameters?.radius || 0) - 0.015) < 1e-3);
+      head.userData.blinkAt = now + 1 + Math.random() * 5;
+    }
+  }
+
+  updateBlinks(now) {
+    const npcs = this.ctx.world && this.ctx.world.npcs;
+    if (!Array.isArray(npcs)) return;
+    for (const n of npcs) {
+      const h = n.head;
+      if (!h || !h.userData.eyes || !h.userData.eyes.length || !n.group.visible) continue;
+      const shut = now > h.userData.blinkAt && now < h.userData.blinkAt + 0.13;
+      for (const e of h.userData.eyes) e.scale.y = shut ? 0.15 : 1;
+      if (now > h.userData.blinkAt + 0.13) h.userData.blinkAt = now + 2.2 + Math.random() * 4.5;
     }
   }
 
@@ -428,11 +493,16 @@ export class VoiceDirector {
     const level = Math.min(1, rms * 4.5);
     item.head.rotation.x += (-level * 0.22 - item.head.rotation.x) * 0.5;
     item.head.rotation.z = Math.sin(t * 7) * 0.04 * level;
+    const mouth = item.head.userData.mouth;
+    if (mouth) mouth.scale.y += (1 + level * 3.6 - mouth.scale.y) * 0.6;
   }
 
   /* ---------------- captions ---------------- */
 
   showCaption(clip, mode, nameOverride = null) {
+    // during Sir Marco's video call the call window already shows what he says
+    const call = this.ctx.training && this.ctx.training.call;
+    if (clip.speaker === 'marco' && call && call.active) return;
     const icon = mode === 'phone' ? '📱' : mode === 'pa' ? '📢' : '💬';
     this.caption.querySelector('.vc-icon').textContent = icon;
     const name = this.caption.querySelector('.vc-name');
@@ -452,6 +522,9 @@ export class VoiceDirector {
   /* ---------------- per-frame ---------------- */
 
   update() {
+    if (!this.facesAdded) this.addFaces();
+    const now = performance.now() / 1000;
+    this.updateBlinks(now);
     const ac = this.ctx.audio.ctx;
     if (!ac) return;
     const cam = this.ctx.camera;
@@ -473,9 +546,9 @@ export class VoiceDirector {
     }
 
     this.updateBubble();
-    this.animateTalking(performance.now() / 1000);
+    this.animateTalking(now);
     this.updateAmbientAgents();
-    this.checkIdle(performance.now() / 1000);
+    this.checkIdle(now);
   }
 
   updateBubble() {

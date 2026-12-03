@@ -16,7 +16,18 @@ const LIST = [
   { id: 'coffee', icon: '☕', title: 'Caffeine Overflow', desc: 'Visit the coffee machine 5 times.' },
   { id: 'social', icon: '🗣️', title: 'Office Socialite', desc: 'Talk to 3 different coworkers.' },
   { id: 'manual', icon: '📋', title: 'Read the Manual', desc: 'Read the OJT Golden Rules whiteboard.' },
-  { id: 'explorer', icon: '🧭', title: 'Explorer', desc: 'Visit all five areas of the office.' }
+  { id: 'explorer', icon: '🧭', title: 'Explorer', desc: 'Visit all five areas of the office.' },
+  // Training Center (TV, Crimping Station, PC Parts Lab)
+  { id: 'tv', icon: '📺', title: 'Couch Potato', desc: 'Watch Alorika TV in theater mode.' },
+  { id: 'cable', icon: '🔌', title: 'Cable Guy', desc: 'Crimp a cable that passes the tester.' },
+  { id: 'crossover', icon: '🔀', title: 'Crossover Artist', desc: 'Make a working crossover cable (T568B ↔ T568A).' },
+  { id: 'spool', icon: '🧵', title: 'Spool Master', desc: 'Make 5 cables that pass the test.' },
+  { id: 'split', icon: '🕵️', title: 'Trust the Tester', desc: 'Get caught by a split pair. Now you know!' },
+  { id: 'teardown', icon: '🪛', title: 'Screwdriver Certified', desc: 'Strip the training PC down to the last part.' },
+  { id: 'post', icon: '🖥️', title: 'It POSTs!', desc: 'Rebuild the training PC and boot it.' },
+  { id: 'paste', icon: '🧴', title: 'Thermal Paste Artist', desc: 'Use the ENTIRE tube of thermal paste. Why?!' },
+  { id: 'shield', icon: '🛡️', title: 'The I/O Shield Club', desc: 'Forget the I/O shield. Everybody does, once.' },
+  { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Marco sabotaged (Fault Hunt).' }
 ];
 
 export class Achievements {
@@ -87,6 +98,22 @@ export class Achievements {
     bus.on('zone:changed', (zone) => {
       this.zones.add(zone);
       if (this.zones.size >= 5) this.unlock('explorer');
+    });
+    // Training Center events (js/tv.js, js/crimper.js, js/pcBuilder.js)
+    bus.on('training:tv', () => this.unlock('tv'));
+    bus.on('training:cable', ({ pass, code, type, made } = {}) => {
+      if (code === 'split') this.unlock('split');
+      if (!pass) return;
+      this.unlock('cable');
+      if (type === 'crossover') this.unlock('crossover');
+      if (made >= 5) this.unlock('spool');
+    });
+    bus.on('training:pc', ({ phase, paste } = {}) => {
+      if (phase === 'teardown') this.unlock('teardown');
+      if (phase === 'build') this.unlock('post');
+      if (phase === 'paste' && paste === 'tube') this.unlock('paste');
+      if (phase === 'shield') this.unlock('shield');
+      if (phase === 'fault') this.unlock('detective');
     });
   }
 

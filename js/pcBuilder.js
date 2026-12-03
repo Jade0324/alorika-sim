@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {
   V, box, cyl, plane, torus, roundedBox, mats, std, makeCanvas, canvasTex, labelMat, register, addStation, addCollider,
-  mergeStatic, hitProxy, Tube, Led, Ring, LabPanel, richText, escapeHtml, fmtTime, clamp, keep, ease, roundRect, MONO
+  mergeStatic, hitProxy, Tube, Led, Ring, LabPanel, richText, escapeHtml, fmtTime, clamp, keep, ease, roundRect, MONO, badgeSprite
 } from './stationKit.js';
 
 const STORE = 'alorika_sim_pclab';
@@ -83,10 +83,11 @@ const PART_BLOCKERS = { cpu: ['cooler'], mobo: ['gpu', 'ram1', 'ram2', 'cooler',
 // parts that must be in before a part can go in
 const PART_NEEDS = { cpu: ['mobo'], cooler: ['cpu'], ram1: ['mobo'], ram2: ['mobo'], m2: ['mobo'], gpu: ['mobo'], mobo: ['ioshield'] };
 
+// spread up/down/sideways as well as outwards, so the labels do not stack on top of each other
 const EXPLODE = {
-  panel: V(0, 0, 0.34), cooler: V(0, 0.07, 0.25), cpu: V(0, 0.03, 0.16), ram1: V(0.05, 0.1, 0.13), ram2: V(0.09, 0.1, 0.13),
-  gpu: V(0, -0.07, 0.3), m2: V(-0.06, 0.0, 0.2), ssd: V(0.02, -0.06, 0.25), hdd: V(0.15, -0.05, 0.2), psu: V(-0.16, -0.06, 0.22),
-  mobo: V(0, 0.02, 0.07), ioshield: V(-0.13, 0.05, 0.03)
+  panel: V(0, 0, 0.34), cooler: V(0.0, 0.13, 0.22), cpu: V(-0.06, 0.07, 0.15), ram1: V(0.1, 0.15, 0.12), ram2: V(0.17, 0.12, 0.12),
+  gpu: V(0.02, -0.08, 0.26), m2: V(-0.13, 0.02, 0.18), ssd: V(0.06, -0.11, 0.22), hdd: V(0.19, -0.06, 0.18), psu: V(-0.2, -0.1, 0.2),
+  mobo: V(0, 0.02, 0.07), ioshield: V(-0.21, 0.11, 0.04)
 };
 
 const TEARDOWN_PLAN = [
@@ -145,6 +146,18 @@ const BUILD_PLAN = [
   ['power', 'Moment of truth… power on!']
 ];
 
+// Fault Hunt: Sir Marco quietly breaks one thing, you diagnose it from the symptoms.
+const FAULTS = [
+  { id: 'eps', story: 'Ken’s PC will not boot after Facilities “tidied the cables”.', fix: 'The **EPS 8-pin CPU power** cable was unplugged.', apply: (pc) => pc.forceCable('eps', false) },
+  { id: 'pcie', story: 'Mika says her PC turns on but shows a weird message.', fix: 'The **PCIe power** cable to the graphics card was unplugged.', apply: (pc) => pc.forceCable('pcie', false) },
+  { id: 'atx24', story: 'Leo’s PC is completely dead since it moved to a new desk.', fix: 'The **24-pin ATX** main power cable was unplugged.', apply: (pc) => pc.forceCable('atx24', false) },
+  { id: 'cpufan', story: 'Rhea’s PC stops at a BIOS error every single morning.', fix: 'The cooler fan was not plugged into **CPU_FAN**.', apply: (pc) => pc.forceCable('cpufan', false) },
+  { id: 'fpanel', story: 'Paolo swears he pressed the power button. Many, many times.', fix: 'The **front-panel** connector (the power button wires) was off the header.', apply: (pc) => pc.forceCable('fpanel', false) },
+  { id: 'display', story: 'A new hire plugged the monitor in “wherever it fit”.', fix: 'The **HDMI** was in the motherboard port instead of the graphics card.', apply: (pc) => pc.forceCable('display', true, 'mobo') },
+  { id: 'ram', story: 'This PC came back from a courier. It beeps at everyone.', fix: 'Both **RAM sticks** had worked loose: they needed reseating.', apply: (pc) => pc.loosen('ram') },
+  { id: 'm2', story: 'Someone “upgraded” this PC over the weekend. Now it cannot find the OS.', fix: 'The **M.2 SSD** had popped out of its slot.', apply: (pc) => pc.loosen('m2') }
+];
+
 /* ------------------------------------------------------------------ */
 /* The lab                                                             */
 /* ------------------------------------------------------------------ */
@@ -168,7 +181,7 @@ export class PcBuilder {
     this.stats = this.loadStats();
     this.parts = {};
     this.cables = {};
-    this.state = { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' } };
+    this.state = { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false };
     this.session = null; // { phase, start, mistakes, hints, demo }
     this.rgbMats = [];
 
@@ -189,9 +202,9 @@ export class PcBuilder {
   loadStats() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE) || '{}');
-      return { teardown: s.teardown || 0, build: s.build || 0, builds: s.builds || 0, teardowns: s.teardowns || 0 };
+      return { teardown: s.teardown || 0, build: s.build || 0, builds: s.builds || 0, teardowns: s.teardowns || 0, faults: s.faults || 0, fault: s.fault || 0 };
     } catch {
-      return { teardown: 0, build: 0, builds: 0, teardowns: 0 };
+      return { teardown: 0, build: 0, builds: 0, teardowns: 0, faults: 0, fault: 0 };
     }
   }
 
@@ -246,16 +259,22 @@ export class PcBuilder {
       title: 'Equipment Room — PC Parts Lab',
       zone: 'equipment',
       group: g,
+      // framed so the subject sits right of the coaching panel (which covers the left third)
       viewDefs: {
-        bench: { label: 'Bench', pos: V(0.12, 1.62, 1.15), target: V(0.12, 1.0, -0.1) },
-        inside: { label: 'Inside the Case', pos: V(0.04, 1.24, 0.5), target: V(0.0, 1.15, -0.12) },
-        board: { label: 'CPU & RAM', pos: V(-0.02, 1.36, 0.16), target: V(-0.05, 1.3, -0.19) },
-        tray: { label: 'Parts Mat', pos: V(0.74, 1.5, 0.58), target: V(0.74, TOP, -0.03) }
+        bench: { label: 'Bench', pos: V(-0.42, 1.62, 1.2), target: V(-0.42, 1.0, -0.1) },
+        inside: { label: 'Inside the Case', pos: V(-0.15, 1.24, 0.5), target: V(-0.19, 1.15, -0.12) },
+        board: { label: 'CPU & RAM', pos: V(-0.13, 1.36, 0.16), target: V(-0.16, 1.3, -0.19) },
+        tray: { label: 'Parts Mat', pos: V(0.5, 1.5, 0.58), target: V(0.5, TOP, -0.03) },
+        exploded: { label: 'Exploded View', pos: V(-0.34, 1.47, 1.08), target: V(-0.12, 1.2, -0.02) }
       },
       defaultView: 'bench'
     });
 
     mergeStatic(g);
+    this.badge = badgeSprite('🖥️ Take a PC apart!', { bg: '#19c2b5', fg: '#062a28' });
+    this.badge.position.set(0, 1.62, 0.05);
+    this.badge.visible = !localStorage.getItem('alorika_sim_pclab_seen');
+    g.add(this.badge);
   }
 
   partsMapTexture() {
@@ -1057,6 +1076,7 @@ export class PcBuilder {
       const block = this.installBlock(id);
       if (block) {
         this.flagBlockers(block.blockers);
+        if (block.shield) this.ctx.bus.emit('training:pc', { phase: 'shield' });
         return this.mistake(block.why, block.shield ? 'pc_shield' : null);
       }
       this.startPhase('build');
@@ -1081,6 +1101,8 @@ export class PcBuilder {
     const part = this.parts[id];
     this.busy = true;
     this.held = null;
+    if (id === 'ram1' || id === 'ram2') delete this.state.ramLoose[id];
+    if (id === 'm2') this.state.m2Loose = false;
     if (id === 'cooler' && this.state.paste) {
       this.state.paste = 'old'; // squashed, dried paste stays on the CPU
       this.pasteBlob.scale.set(2.6, 2.6, 0.06);
@@ -1307,6 +1329,10 @@ export class PcBuilder {
       return;
     }
     if (!this.plugged('fpanel') || !this.installed('mobo')) {
+      if (this.session && this.session.phase === 'fault' && !this.session.done) {
+        this.observe('You press the power button… nothing. Not even a fan twitch.', 'The case power button is not connected: the **front-panel** cable is off the motherboard header.');
+        return;
+      }
       this.mistake('Nothing! The case power button is not connected: plug the **front-panel** cable into the board.');
       return;
     }
@@ -1321,7 +1347,9 @@ export class PcBuilder {
     this.busy = true;
     st.os = 'booting';
     this.render();
-    const fail = async (led, screen, text, beeps = null) => {
+    // In Fault Hunt the PC only shows *symptoms*; the exact diagnosis is kept for the Hint button.
+    const hunting = this.session && this.session.phase === 'fault' && !this.session.done;
+    const fail = async (led, screen, text, beeps = null, symptom = null) => {
       if (led) L[led].set('red', 'blink', 3);
       if (beeps) this.beeps(beeps);
       this.screen.draw(screen.mode, screen);
@@ -1329,30 +1357,33 @@ export class PcBuilder {
       await this.tweens.wait(0.6);
       this.busy = false;
       st.os = 'fault';
-      this.mistake(text, 'pc_fail');
+      if (hunting) this.observe(symptom || text, text);
+      else this.mistake(text, 'pc_fail');
       this.afterChange();
     };
     if (!this.plugged('atx24')) {
       this.busy = false;
       st.os = 'off';
+      if (hunting) return this.observe('Nothing at all: no fans, no lights, no beep.', 'The motherboard gets no power: the **24-pin ATX** cable is unplugged.');
       return this.mistake('Dead silence. The motherboard gets no power: connect the **24-pin ATX** cable.', 'pc_fail');
     }
     await this.tweens.wait(0.5);
-    if (!this.plugged('eps')) return fail('CPU', { mode: 'nosignal' }, 'Fans spin, but the **CPU** debug LED is red: no CPU power. Plug in the **EPS 8-pin**!');
+    const ramOk = ['ram1', 'ram2'].some((r) => this.installed(r) && !st.ramLoose[r]);
+    if (!this.plugged('eps')) return fail('CPU', { mode: 'nosignal' }, 'Fans spin, but the **CPU** debug LED is red: no CPU power. Plug in the **EPS 8-pin**!', null, 'Fans spin, no picture, and the **CPU** debug LED is red.');
     if (!this.installed('cpu')) return fail('CPU', { mode: 'nosignal' }, 'CPU LED red: there is no processor in the socket!');
-    if (!this.installed('ram1') && !this.installed('ram2')) return fail('DRAM', { mode: 'nosignal' }, '**DRAM** LED + long beeps: no memory installed.', 'long');
+    if (!ramOk) return fail('DRAM', { mode: 'nosignal' }, this.installed('ram1') || this.installed('ram2') ? '**DRAM** LED + long beeps: the RAM is not seated properly. Reseat each stick (remove and install it) until both clips click.' : '**DRAM** LED + long beeps: no memory installed.', 'long', 'Fans spin, long beeps, and the **DRAM** debug LED is red.');
     if (!this.installed('gpu')) return fail('VGA', { mode: 'nosignal' }, '**VGA** LED: no graphics card, and this CPU has no built-in graphics.');
-    if (!this.plugged('pcie')) return fail('VGA', { mode: 'error', title: 'GPU', lines: ['Please power down and connect the', 'PCIe power cable(s) for this graphics card.'] }, 'The graphics card is not getting its **PCIe power**. Connect the 8-pin!');
-    if (!this.plugged('display')) return fail(null, { mode: 'nosignal' }, 'The PC is running, but the monitor shows **No Signal**: the HDMI cable is not plugged in.');
-    if (this.cables.display.target === 'mobo') return fail(null, { mode: 'nosignal' }, '**No Signal**: the HDMI is in the motherboard port, but this CPU has no graphics. Move it to the **graphics card**!');
+    if (!this.plugged('pcie')) return fail('VGA', { mode: 'error', title: 'GPU', lines: ['Please power down and connect the', 'PCIe power cable(s) for this graphics card.'] }, 'The graphics card is not getting its **PCIe power**. Connect the 8-pin!', null, 'The **VGA** LED is red and the monitor shows a message from the graphics card. Read it!');
+    if (!this.plugged('display')) return fail(null, { mode: 'nosignal' }, 'The PC is running, but the monitor shows **No Signal**: the HDMI cable is not plugged in.', null, 'Fans spin, the debug LEDs are clear… but the monitor says **No Signal**.');
+    if (this.cables.display.target === 'mobo') return fail(null, { mode: 'nosignal' }, '**No Signal**: the HDMI is in the motherboard port, but this CPU has no graphics. Move it to the **graphics card**!', null, 'Fans spin, the debug LEDs are clear… but the monitor says **No Signal**.');
     // we have a picture: BIOS POST screen
     this.monLed.set('blue');
     this.screen.draw('bios', this.osInfo());
     this.beeps('ok');
     await this.tweens.wait(1.6);
     if (!this.installed('cooler')) return fail('CPU', { mode: 'error', title: 'BIOS', lines: ['CPU over temperature error!', 'System halted to protect the processor.'] }, 'CPU overheating! There is no cooler on it.');
-    if (!this.plugged('cpufan')) return fail(null, { mode: 'error', title: 'BIOS', lines: ['CPU Fan Error!', 'Press F1 to Run SETUP'] }, '“CPU Fan Error!” The cooler’s fan is not plugged into **CPU_FAN**.');
-    if (!this.installed('m2')) return fail('BOOT', { mode: 'error', title: 'BOOT', lines: ['Reboot and Select proper Boot device', 'or Insert Boot Media in selected Boot device'] }, '**BOOT** LED: the OS lives on the **M.2 NVMe** drive, and it is missing!');
+    if (!this.plugged('cpufan')) return fail(null, { mode: 'error', title: 'BIOS', lines: ['CPU Fan Error!', 'Press F1 to Run SETUP'] }, '“CPU Fan Error!” The cooler’s fan is not plugged into **CPU_FAN**.', null, 'The BIOS stops with an error message. Read the screen!');
+    if (!this.installed('m2') || st.m2Loose) return fail('BOOT', { mode: 'error', title: 'BOOT', lines: ['Reboot and Select proper Boot device', 'or Insert Boot Media in selected Boot device'] }, this.installed('m2') ? '**BOOT** LED: the **M.2 NVMe** drive (where the OS lives) is not seated. Reseat it: remove it and install it again.' : '**BOOT** LED: the OS lives on the **M.2 NVMe** drive, and it is missing!', null, 'BIOS works, then the **BOOT** LED turns red and the screen asks for a boot device.');
     // success
     this.screen.draw('boot', this.osInfo());
     await this.tweens.wait(1.6);
@@ -1369,8 +1400,72 @@ export class PcBuilder {
     if (this.open) notes.push('Side panel is off (close it for airflow & safety)');
     this.lastNotes = notes;
     this.say(notes.length ? `It POSTs! 🎉 But AlorikaOS noticed: ${notes.join('; ')}.` : 'It POSTs! Listen to that beautiful single beep. Build complete! 🎉', 'pc_post');
-    if (this.session && this.session.phase === 'build' && !this.session.done) this.completePhase('build', notes);
+    if (this.session && (this.session.phase === 'build' || this.session.phase === 'fault') && !this.session.done) this.completePhase(this.session.phase, notes);
     this.afterChange();
+  }
+
+  /* ---------------- Fault Hunt ---------------- */
+
+  /** A symptom the player saw (fault hunt): logged, explained only on request (Hint). */
+  observe(symptom, diagnosis) {
+    const s = this.session;
+    this.lastDiagnosis = diagnosis;
+    s.symptoms = s.symptoms || [];
+    if (!s.symptoms.includes(symptom)) s.symptoms.push(symptom);
+    this.sfx.error();
+    this.say(`🤔 ${symptom}`);
+    this.render();
+  }
+
+  /** Sir Marco quietly breaks one thing; you diagnose it from the symptoms and fix it. */
+  startFaultHunt(forceId = null) {
+    this.resetRig();
+    const pool = FAULTS.filter((f) => f.id !== this.lastFault);
+    const fault = FAULTS.find((f) => f.id === forceId) || pool[Math.floor(Math.random() * pool.length)];
+    this.lastFault = fault.id;
+    fault.apply(this);
+    const st = this.state;
+    st.os = 'off';
+    st.drained = false;
+    this.screen.draw('off');
+    this.monLed.set('amber');
+    this.session = { phase: 'fault', fault: fault.id, start: this.time, mistakes: 0, hints: 0, done: false, demo: false, symptoms: [] };
+    this.lastDiagnosis = null;
+    this.tab = 'work';
+    this.say(`${fault.story} Press the **power button** and read the symptoms. 🕵️`);
+    this.ctx.workbench.setView('bench');
+    this.render();
+  }
+
+  forceCable(id, plugged, target = 'gpu') {
+    const c = this.cables[id];
+    c.plugged = plugged;
+    c.target = target;
+    this.setCablePoints(c, plugged ? (id === 'display' ? this.displayPoints(target) : c.def.on) : c.def.off);
+  }
+
+  loosen(what) {
+    const st = this.state;
+    if (what === 'ram') {
+      for (const r of ['ram1', 'ram2']) {
+        st.ramLoose[r] = true;
+        this.parts[r].group.position.z += 0.005; // sitting a little proud of the slot
+        this.parts[r].group.rotation.y = 0.06;
+      }
+    } else if (what === 'm2') {
+      st.m2Loose = true;
+      const g = this.parts.m2.group;
+      g.rotation.y = -0.28; // screw end popped up
+      g.position.z += 0.011;
+    }
+  }
+
+  hint() {
+    const s = this.session;
+    if (!s || s.phase !== 'fault' || s.done) return;
+    s.hints = (s.hints || 0) + 1;
+    this.say(this.lastDiagnosis ? `💡 ${this.lastDiagnosis}` : '💡 First press the power button and watch the **debug LEDs**, the **beeps** and the **screen**. They tell you where it is stuck.');
+    this.render();
   }
 
   beeps(kind) {
@@ -1409,16 +1504,22 @@ export class PcBuilder {
     const s = this.session;
     s.done = true;
     s.seconds = Math.round(this.time - s.start);
-    const par = phase === 'teardown' ? 240 : 360;
-    let score = 100 - s.mistakes * 10 - Math.max(0, (s.seconds - par) / 6) - notes.length * 4;
+    const par = phase === 'teardown' ? 240 : phase === 'fault' ? 180 : 360;
+    let score = 100 - s.mistakes * 10 - (s.hints || 0) * 15 - Math.max(0, (s.seconds - par) / 6) - notes.length * 4;
     score = Math.max(0, Math.round(score));
     s.grade = score >= 95 ? 'S' : score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : 'D';
     s.score = score;
     s.notes = notes;
-    if (phase === 'teardown') {
+    if (phase === 'fault') {
+      this.stats.faults++;
+      if (!this.stats.fault || s.seconds < this.stats.fault) this.stats.fault = s.seconds;
+      const f = FAULTS.find((x) => x.id === s.fault);
+      s.fixText = f ? f.fix : '';
+      this.say(`Fixed! ${s.fixText} Nice detective work. 🕵️`);
+    } else if (phase === 'teardown') {
       this.stats.teardowns++;
       if (!this.stats.teardown || s.seconds < this.stats.teardown) this.stats.teardown = s.seconds;
-      this.say('Fully stripped! Every part on the mat. Now build it back, and no leftover screws. 😄');
+      this.say('Fully stripped! Every part on the mat. Now build it back, and no leftover screws. 😄', 'pc_teardown');
     } else {
       this.stats.builds++;
       if (!this.stats.build || s.seconds < this.stats.build) this.stats.build = s.seconds;
@@ -1523,7 +1624,7 @@ export class PcBuilder {
   /* Exploded view                                                    */
   /* ================================================================ */
 
-  async toggleExploded(on = !this.exploded) {
+  async toggleExploded(on = !this.exploded, { camera = true } = {}) {
     if (this.busy || on === this.exploded) return;
     this.busy = true;
     this.held = null;
@@ -1541,7 +1642,7 @@ export class PcBuilder {
       return { g, from, to };
     });
     this.sfx.whoosh();
-    if (on) this.ctx.workbench.setView('inside');
+    if (camera) this.ctx.workbench.setView(on ? 'exploded' : 'inside');
     await this.tweens.play(0.8, (k) => {
       const e = ease.inOut(k);
       for (const m of moves) m.g.position.lerpVectors(m.from, m.to, e);
@@ -1572,14 +1673,33 @@ export class PcBuilder {
     if (!this.labels.length) return;
     const cam = this.ctx.camera;
     const v = new THREE.Vector3();
+    // labels that would sit under the coaching panel are hidden (they could not be clicked anyway)
+    const pr = this.panel.visible ? this.panel.el.getBoundingClientRect() : null;
+    const placed = [];
     for (const l of this.labels) {
       const g = this.parts[l.id].group;
       g.getWorldPosition(v);
       v.project(cam);
-      const show = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && this.active;
-      l.el.style.display = show ? '' : 'none';
-      if (!show) continue;
-      l.el.style.transform = `translate(${((v.x + 1) / 2) * window.innerWidth}px, ${((1 - v.y) / 2) * window.innerHeight}px)`;
+      const x = ((v.x + 1) / 2) * window.innerWidth;
+      const y = ((1 - v.y) / 2) * window.innerHeight;
+      const underPanel = pr && x > pr.left - 10 && x < pr.right - 4 && y > pr.top && y < pr.bottom;
+      const show = v.z < 1 && Math.abs(v.x) < 0.98 && Math.abs(v.y) < 0.95 && this.active && !underPanel;
+      const display = show ? '' : 'none';
+      if (l.el.style.display !== display) l.el.style.display = display;
+      if (show) placed.push({ l, x, y, w: l.el.offsetWidth || 150 });
+    }
+    // simple de-overlap: walk top to bottom, nudge a label down when it collides with one above
+    placed.sort((a, b) => a.y - b.y);
+    const H = 28;
+    for (let i = 0; i < placed.length; i++) {
+      const a = placed[i];
+      for (let j = 0; j < i; j++) {
+        const b = placed[j];
+        const overlapX = a.x < b.x + b.w + 12 && b.x < a.x + a.w + 12;
+        if (overlapX && Math.abs(a.y - b.y) < H) a.y = b.y + H;
+      }
+      const tr = `translate(${Math.round(a.x)}px, ${Math.round(a.y)}px)`;
+      if (a.l.el.style.transform !== tr) a.l.el.style.transform = tr;
     }
   }
 
@@ -1718,6 +1838,12 @@ export class PcBuilder {
     bus.on('workbench:exit', ({ station }) => {
       if (station === 'pcbuild') this.closePanel();
     });
+    // the "Exploded View" camera preset explodes the PC; any other preset puts it back together
+    bus.on('workbench:view', ({ station, view }) => {
+      if (station !== 'pcbuild' || !this.active || this.busy) return;
+      if (view === 'exploded' && !this.exploded) this.toggleExploded(true, { camera: false });
+      else if (view !== 'exploded' && this.exploded) this.toggleExploded(false, { camera: false });
+    });
     window.addEventListener('keydown', (e) => {
       if (!this.active || e.target instanceof HTMLInputElement) return;
       if (e.code === 'KeyR' && this.held === 'cpu') this.rotateCpu();
@@ -1737,6 +1863,8 @@ export class PcBuilder {
 
   openPanel() {
     this.active = true;
+    localStorage.setItem('alorika_sim_pclab_seen', '1');
+    this.badge.visible = false;
     this.panel.show();
     this.call.attach(this.panel.callSlot);
     const first = !this.greeted;
@@ -1796,6 +1924,8 @@ export class PcBuilder {
       this.selectedInfo = null;
       this.render();
     } else if (act === 'reset') this.resetRig();
+    else if (act === 'faulthunt') this.startFaultHunt();
+    else if (act === 'hint') this.hint();
     else if (act === 'exit') this.ctx.workbench.exit();
     else if (act.startsWith('view:')) this.ctx.workbench.setView(act.slice(5));
   }
@@ -1831,7 +1961,7 @@ export class PcBuilder {
       c.tube.mesh.visible = true;
       c.head.visible = true;
     }
-    Object.assign(this.state, { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' } });
+    Object.assign(this.state, { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false });
     this.pasteBlob.scale.set(1, 1, 0.45);
     this.esdLed.set('amber');
     this.esdStrap.position.set(-0.33, TOP, 0.25);
@@ -1855,11 +1985,19 @@ export class PcBuilder {
     if (s && !s.done && !s.demo) {
       this.panel.setStats(`⏱ <b class="pc-time">${fmtTime(this.time - s.start)}</b><br>✖ <b class="${s.mistakes ? 'bad' : ''}">${s.mistakes}</b>`);
     } else {
-      this.panel.setStats(`🛠 <b>${st.teardowns}</b> · 🧩 <b>${st.builds}</b><br>${st.build ? `best build <b>${fmtTime(st.build)}</b>` : 'no builds yet'}`);
+      this.panel.setStats(`🛠 <b>${st.teardowns}</b> · 🧩 <b>${st.builds}</b> · 🕵️ <b>${st.faults}</b><br>${st.build ? `best build <b>${fmtTime(st.build)}</b>` : 'no builds yet'}`);
     }
     const tabs = ['work', 'inspect', 'exploded'].map((t) => `<button type="button" class="lp-tab ${t === 'exploded' ? (this.exploded ? 'active' : '') : this.tab === t && !this.exploded ? 'active' : ''}" data-act="tab:${t}">${{ work: '🔧 Work', inspect: '🔍 Inspect', exploded: '💥 Exploded <kbd>X</kbd>' }[t]}</button>`).join('');
     let body = '';
-    if (s && s.demo) body = this.demoHtml();
+    if (s && s.demo) {
+      // during the demo only the progress bar changes: keep the Stop button stable under the cursor
+      const fill = this.panel.body.querySelector('.pc-demo .cr-hold-fill');
+      if (fill) {
+        fill.style.width = `${this.demoProgress()}%`;
+        return;
+      }
+      body = this.demoHtml();
+    }
     else if (s && s.done) body = this.resultHtml();
     else if (this.pasteChoosing) body = this.pasteHtml();
     else if (this.held) body = this.heldHtml();
@@ -1868,7 +2006,26 @@ export class PcBuilder {
     this.panel.set(`<div class="lp-tabs">${tabs}</div>${body}`);
   }
 
+  faultHtml() {
+    const s = this.session;
+    const story = (FAULTS.find((f) => f.id === s.fault) || {}).story || '';
+    const log = (s.symptoms || []).map((x) => `<li>${richText(x)}</li>`).join('');
+    return `<div class="pc-fault"><div class="pc-fault-head">🕵️ <b>Fault Hunt</b><span>${escapeHtml(story)}</span></div>
+        <ol class="pc-fault-steps">
+          <li>Press the <b>power button</b>: watch the debug LEDs, listen for beeps, read the screen.</li>
+          <li>Make it safe: <b>unplug the AC</b>, wear the <b>ESD strap</b>, open the side panel.</li>
+          <li>Find and fix the fault (cables, seating, ports…).</li>
+          <li>Close up, plug in, <b>power on</b>. It must POST!</li>
+        </ol>
+        ${log ? `<div class="lp-h">Symptoms you saw</div><ul class="pc-notes">${log}</ul>` : ''}
+      </div>
+      <div class="lp-row"><button class="lp-btn small accent" data-act="power">⏻ Press power</button><button class="lp-btn small ${this.state.esd ? 'good' : 'ghost'}" data-act="esd">${this.state.esd ? '✓ ESD strap on' : '🔗 Wear ESD strap'}</button><button class="lp-btn small ghost" data-act="hint">💡 Hint (−15)</button></div>
+      <div class="lp-row"><button class="lp-btn ghost small" data-act="reset">✕ Give up</button><button class="lp-btn ghost small" data-act="exit" style="margin-left:auto">Exit bench <kbd>Esc</kbd></button></div>
+      <p class="lp-note">Pressing power while hunting is free: it is how you read the symptoms. Mistakes (unsafe or wrong-order actions) still count.</p>`;
+  }
+
   workHtml() {
+    if (this.session && this.session.phase === 'fault' && !this.session.done) return this.faultHtml();
     const list = this.checklist();
     const next = list.find((i) => !i.done);
     const building = list[0] && list[0].k === 'part:psu';
@@ -1885,6 +2042,7 @@ export class PcBuilder {
       <div class="lp-h" style="margin-top:12px">${building ? 'Build checklist' : 'Teardown checklist'}</div>
       <div class="pc-checks">${items}</div>
       <div class="lp-row stretch" style="margin-top:12px"><button class="lp-btn accent" data-act="demo">👀 Watch Sir Marco do it</button></div>
+      <div class="lp-row stretch"><button class="lp-btn danger" data-act="faulthunt">🕵️ Fault Hunt: Marco breaks it, you fix it</button></div>
       <div class="lp-row"><button class="lp-btn ghost small" data-act="reset">↺ Reset the rig</button><button class="lp-btn ghost small" data-act="exit" style="margin-left:auto">Exit bench <kbd>Esc</kbd></button></div>
       <p class="lp-note">Tip: hover anything to see if it can come out yet (🔒 tells you what is in the way). <kbd>X</kbd> toggles the exploded view.</p>`;
   }
@@ -1947,17 +2105,25 @@ export class PcBuilder {
       ${this.exploded ? '' : '<div class="lp-row stretch" style="margin-top:12px"><button class="lp-btn accent" data-act="tab:exploded">💥 Exploded view</button></div>'}`;
   }
 
-  demoHtml() {
+  demoProgress() {
     const all = [...TEARDOWN_PLAN, ...BUILD_PLAN];
     const idx = Math.max(0, all.findIndex(([s]) => s === this.demoStep));
-    const pct = Math.round((idx / all.length) * 100);
-    return `<p class="lp-lead">👀 <b>Sir Marco is servicing the PC.</b> Watch the order: safety first, then cables before parts, and the I/O shield before the board.</p>
-      <div class="cr-hold-bar"><div class="cr-hold-fill" style="width:${pct}%"></div></div>
+    return Math.round((idx / all.length) * 100);
+  }
+
+  demoHtml() {
+    return `<div class="pc-demo"><p class="lp-lead">👀 <b>Sir Marco is servicing the PC.</b> Watch the order: safety first, then cables before parts, and the I/O shield before the board.</p>
+      <div class="cr-hold-bar"><div class="cr-hold-fill" style="width:${this.demoProgress()}%"></div></div></div>
       <div class="lp-row stretch"><button class="lp-btn ghost" data-act="stopdemo">⏹ Stop demo, let me try</button></div>`;
   }
 
   resultHtml() {
     const s = this.session;
+    if (s.phase === 'fault') {
+      return `<div class="lp-result"><div class="lp-grade" data-g="${s.grade}">${s.grade}</div><div><h3>Fault fixed: it POSTs! 🕵️</h3><p>${richText(s.fixText || '')}</p></div></div>
+        <div class="lp-card"><div class="lp-kv"><span>Time</span><b>${fmtTime(s.seconds)}</b><span>Hints</span><b>${s.hints || 0}</b><span>Mistakes</span><b>${s.mistakes}</b><span>Score</span><b>${s.score}</b></div></div>
+        <div class="lp-row stretch"><button class="lp-btn danger" data-act="faulthunt">🕵️ Another fault</button><button class="lp-btn ghost" data-act="exit">Exit</button></div>`;
+    }
     const teardown = s.phase === 'teardown';
     const notes = (s.notes || []).map((n) => `<li>${escapeHtml(n)}</li>`).join('');
     return `<div class="lp-result"><div class="lp-grade" data-g="${s.grade}">${s.grade}</div><div><h3>${teardown ? 'Teardown complete!' : 'Build complete: it POSTs! 🎉'}</h3><p>${teardown ? 'Every part is on the mat, in its outline.' : 'AlorikaOS booted and detected your hardware.'}</p></div></div>
@@ -1976,6 +2142,7 @@ export class PcBuilder {
     this.group.visible = !this.ctx.state.started || zone === 'equipment' || zone === 'hallway' || this.active;
     if (!this.group.visible) return;
     const t = this.time;
+    if (this.badge.visible) this.badge.position.y = 1.62 + Math.sin(t * 2.2 + 1) * 0.03;
     // RGB cycling
     for (const m of this.rgbMats) m.color.setHSL((t * 0.08 + m.userData.phase) % 1, 0.9, 0.55);
     const running = this.state.os === 'desktop' || this.state.os === 'booting' || this.state.os === 'fault' || this.state.os === 'shutting';
@@ -1994,7 +2161,8 @@ export class PcBuilder {
     const s = this.session;
     if (s && !s.done && !s.demo) {
       const el = this.panel.stats.querySelector('.pc-time');
-      if (el) el.textContent = fmtTime(t - s.start);
+      const shown = fmtTime(t - s.start);
+      if (el && el.textContent !== shown) el.textContent = shown;
     }
   }
 }
@@ -2018,16 +2186,31 @@ class PcScreen {
     this.mode = mode;
     this.data = data;
     this.t = 0;
+    this.lastKey = null;
     this.paint();
   }
 
+  /** Repaints only when something on screen actually changes (texture uploads are not free). */
   update(dt, info) {
     this.t += dt;
     this.acc += dt;
-    if (this.acc < 0.25) return;
-    this.acc = 0;
-    if (this.mode === 'desktop') this.data = { ...this.data, ...info };
-    if (['desktop', 'nosignal', 'boot', 'shutdown', 'bios'].includes(this.mode)) this.paint();
+    if (this.mode === 'desktop') {
+      if (this.acc < 1) return;
+      this.acc = 0;
+      const d = new Date();
+      const key = `${JSON.stringify(info)}|${d.getHours()}:${d.getMinutes()}`;
+      if (key === this.lastKey) return;
+      this.lastKey = key;
+      this.data = { ...this.data, ...info };
+      this.paint();
+    } else if (['boot', 'shutdown', 'bios'].includes(this.mode)) {
+      if (this.acc < 0.12) return; // short animated phases
+      this.acc = 0;
+      this.paint();
+    } else if (this.mode === 'nosignal' && this.acc > 2) {
+      this.acc = 0; // the "No Signal" box drifts slowly, like a real monitor's OSD
+      this.paint();
+    }
   }
 
   paint() {

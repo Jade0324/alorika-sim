@@ -343,6 +343,118 @@
             "group": "good",
             "text": "Look at you, mini senior tech!",
             "file": "assets/voice/m_good_4.mp3"
+        },
+        {
+            "id": "m_tv",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "tv",
+            "text": "That's our Alorika TV. Your tutorial videos will play here soon. No pressure!",
+            "file": "assets/voice/m_tv.mp3"
+        },
+        {
+            "id": "cr_intro",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Welcome to the crimping station! Today we make cables, not excuses.",
+            "file": "assets/voice/cr_intro.mp3"
+        },
+        {
+            "id": "cr_order",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Orange-white, orange, green-white, blue, blue-white, green, brown-white, brown. Sing it with me!",
+            "file": "assets/voice/cr_order.mp3"
+        },
+        {
+            "id": "cr_strip",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Strip about one inch. Don't nick the copper. The copper has feelings.",
+            "file": "assets/voice/cr_strip.mp3"
+        },
+        {
+            "id": "cr_crimp",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Now squeeze like you mean it! Click, click, ka-chunk!",
+            "file": "assets/voice/cr_crimp.mp3"
+        },
+        {
+            "id": "cr_pass",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "All eight pins green! That cable is a work of art.",
+            "file": "assets/voice/cr_pass.mp3"
+        },
+        {
+            "id": "cr_fail",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Hmm, the tester disagrees. Cut it off, we try again. That's how we learn!",
+            "file": "assets/voice/cr_fail.mp3"
+        },
+        {
+            "id": "cr_split",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "crimp",
+            "text": "Split pair! The tester says pass, but your network will cry.",
+            "file": "assets/voice/cr_split.mp3"
+        },
+        {
+            "id": "pc_intro",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "This is our training rig. Take it apart, put it back, and please, no leftover screws.",
+            "file": "assets/voice/pc_intro.mp3"
+        },
+        {
+            "id": "pc_paste",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "The entire tube?! One pea-sized dot. Not a whole sandwich.",
+            "file": "assets/voice/pc_paste.mp3"
+        },
+        {
+            "id": "pc_shield",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "Ay, the I/O shield! Everybody forgets it once. Now you never will.",
+            "file": "assets/voice/pc_shield.mp3"
+        },
+        {
+            "id": "pc_post",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "It POSTs! Listen to that beautiful single beep.",
+            "file": "assets/voice/pc_post.mp3"
+        },
+        {
+            "id": "pc_fail",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "No display? Check the power cables. It's always the power cables.",
+            "file": "assets/voice/pc_fail.mp3"
+        },
+        {
+            "id": "pc_teardown",
+            "speaker": "marco",
+            "name": "Sir Marco",
+            "group": "pclab",
+            "text": "Every part on the mat! Now put it all back together.",
+            "file": "assets/voice/pc_teardown.mp3"
         }
     ]
 }

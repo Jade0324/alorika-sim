@@ -78,6 +78,8 @@ export class VideoCall {
    */
   say(text, { clip = null, hold = null } = {}) {
     this.capFull = text;
+    // typed as plain characters (code points: emoji never split), formatted once complete
+    this.capChars = Array.from(text.replace(/\*\*|`/g, ''));
     this.capShown = 0;
     const dur = hold ?? Math.max(2.6, text.length / 17);
     this.capHideAt = performance.now() / 1000 + dur + 1.2;
@@ -88,20 +90,29 @@ export class VideoCall {
   }
 
   renderCaption() {
-    const shown = this.capFull.slice(0, Math.floor(this.capShown));
-    this.cap.innerHTML = richText(shown) + (this.capShown < this.capFull.length ? '<i class="vc-caret"></i>' : '');
+    const total = this.capChars ? this.capChars.length : 0;
+    const n = Math.floor(this.capShown);
+    if (n >= total) {
+      this.cap.innerHTML = richText(this.capFull);
+      return;
+    }
+    this.cap.textContent = this.capChars.slice(0, n).join('');
+    this.cap.insertAdjacentHTML('beforeend', '<i class="vc-caret"></i>');
   }
 
   update(dt) {
     if (!this.active) return;
     const now = performance.now() / 1000;
-    this.timeEl.textContent = (() => {
-      const s = Math.floor(now - this.startedAt);
-      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    })();
-    if (this.capShown < this.capFull.length) {
-      this.capShown = Math.min(this.capFull.length, this.capShown + dt * 42);
-      this.renderCaption();
+    const secs = Math.floor(now - this.startedAt);
+    if (secs !== this.lastSecs) {
+      this.lastSecs = secs;
+      this.timeEl.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+    }
+    const total = this.capChars ? this.capChars.length : 0;
+    if (this.capShown < total) {
+      const before = Math.floor(this.capShown);
+      this.capShown = Math.min(total, this.capShown + dt * 42);
+      if (Math.floor(this.capShown) !== before) this.renderCaption();
     } else if (this.capFull && now > this.capHideAt) {
       this.cap.classList.remove('show');
     }

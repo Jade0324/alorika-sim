@@ -209,8 +209,9 @@ class Showreel {
     g.font = `800 20px ${FONT}`;
     g.textAlign = 'center';
     g.fillText('ALORIKA NEWS', 105, y + 32);
-    if (!this.tickerText) {
-      this.tickerText = HEADLINES.map((h) => h.replace('{name}', this.playerName())).join('     •     ');
+    if (!this.tickerText || this.tickerName !== this.playerName()) {
+      this.tickerName = this.playerName();
+      this.tickerText = HEADLINES.map((h) => h.replace('{name}', this.tickerName)).join('     •     ');
       g.font = `600 24px ${FONT}`;
       this.tickerWidth = g.measureText(this.tickerText).width + 120;
     }
@@ -476,24 +477,36 @@ class Showreel {
     } else {
       g.fillText(s.open ? 'Picking the next ticket…' : 'Queue clear! ☕', 674, 306);
     }
-    this.card(g, 120, 440, 1024, 130);
+    this.card(g, 120, 440, 640, 130);
     g.font = `700 18px ${FONT}`;
     g.fillStyle = '#ff9a3d';
     g.fillText('🏆 TOP OJTs', 150, 480);
     if (!this.leaders.length) {
       g.font = `600 24px ${FONT}`;
       g.fillStyle = '#c3d0ee';
-      g.fillText('The leaderboard is wide open. Could be YOU.', 150, 530);
+      g.fillText('Wide open. Could be YOU.', 150, 530);
     } else {
       this.leaders.forEach((e, i) => {
-        g.font = `800 26px ${FONT}`;
+        g.font = `800 24px ${FONT}`;
         g.fillStyle = ['#ffcf3f', '#d7dce3', '#e3a06b'][i] || '#fff';
-        g.fillText(`${i + 1}. ${clip(g, e.name, 200)}`, 150 + i * 330, 532);
-        g.font = `600 20px ${FONT}`;
+        g.fillText(`${i + 1}. ${clip(g, e.name, 160)}`, 150 + i * 205, 532);
+        g.font = `600 18px ${FONT}`;
         g.fillStyle = '#9fb0d0';
-        g.fillText(`${Number(e.total_score || 0).toLocaleString()} pts`, 150 + i * 330, 558);
+        g.fillText(`${Number(e.total_score || 0).toLocaleString()} pts`, 150 + i * 205, 558);
       });
     }
+    // your Training Center record (straight from the stations)
+    const tc = this.ctx.training;
+    const cables = tc && tc.crimper ? tc.crimper.stats.made : 0;
+    const pcs = tc && tc.pc ? tc.pc.stats : null;
+    this.card(g, 784, 440, 360, 130);
+    g.font = `700 18px ${FONT}`;
+    g.fillStyle = '#35e0ff';
+    g.fillText('🧪 YOUR LAB RECORD', 812, 480);
+    g.font = `700 22px ${FONT}`;
+    g.fillStyle = '#ffffff';
+    g.fillText(`🔌 ${cables} cable${cables === 1 ? '' : 's'}   🧩 ${pcs ? pcs.builds : 0} builds`, 812, 522);
+    g.fillText(`🕵️ ${pcs ? pcs.faults : 0} faults fixed`, 812, 554);
   }
 
   seg_labs(g, lt) {
@@ -1093,6 +1106,24 @@ export class AlorikaTV {
     const inView = this.group.visible && this.frustum.intersectsObject(this.screen);
     this.visible = inView;
 
+    // programme schedule: showreel ↔ your tutorial videos (videos only play while someone can watch)
+    if (this.videos.length && ctx.state.started) {
+      const reelFor = this.reelLoops ? this.reel.total : 30;
+      if (this.program.kind === 'showreel' && (near || this.theaterOpen) && this.time - (this.reelStart || 0) > reelFor) {
+        this.reelLoops = (this.reelLoops || 0) + 1;
+        this.nextProgram();
+      } else if (this.program.kind === 'video' && this.video) {
+        const watching = near || this.theaterOpen;
+        if (!watching && !this.video.paused) {
+          this.autoPaused = true;
+          this.video.pause();
+        } else if (watching && this.autoPaused && this.video.paused) {
+          this.autoPaused = false;
+          this.video.play().catch(() => {});
+        }
+      }
+    }
+
     // music only while you can hear it (IT Hub / hallway, or theater)
     const wantMusic = this.program.kind === 'showreel' && (near || this.theaterOpen) && ctx.audio && ctx.audio.ctx;
     if (wantMusic && this.ensureAudio()) this.music.start(this.mix);
@@ -1100,7 +1131,7 @@ export class AlorikaTV {
 
     if (this.program.kind === 'showreel') {
       this.drawAccum += dt;
-      if ((inView || !ctx.state.started) && this.drawAccum >= 1 / 24) {
+      if (inView && this.drawAccum >= 1 / 24) {
         this.drawAccum = 0;
         this.reel.draw(this.g, this.canvas.width, this.canvas.height, this.time);
         this.canvasTex.needsUpdate = true;

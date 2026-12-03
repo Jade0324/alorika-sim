@@ -344,6 +344,30 @@ export function wireTexture(hex, striped) {
   return t;
 }
 
+/** Floating "try me" badge (sprite) shown above a station until it has been used once. */
+export function badgeSprite(text, { bg = '#ff7a00', fg = '#1b1300', width = 0.62 } = {}) {
+  const c = makeCanvas(512, 112);
+  const g = c.getContext('2d');
+  g.font = `800 46px ${FONT}`;
+  const w = Math.min(500, g.measureText(text).width + 70);
+  const x = (512 - w) / 2;
+  g.shadowColor = 'rgba(0,0,0,0.35)';
+  g.shadowBlur = 10;
+  g.fillStyle = bg;
+  roundRect(g, x, 14, w, 78, 39);
+  g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = fg;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 55);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(c), transparent: true, depthWrite: false, toneMapped: false }));
+  s.scale.set(width, width * (112 / 512), 1);
+  s.raycast = () => {};
+  s.renderOrder = 8;
+  return s;
+}
+
 /* ------------------------------------------------------------------ */
 /* LEDs, hint rings, cables                                            */
 /* ------------------------------------------------------------------ */
@@ -428,8 +452,22 @@ export class Tube {
   setPoints(points) {
     this.points = points.map((p) => p.clone());
     const curve = new THREE.CatmullRomCurve3(this.points, false, 'catmullrom', this.tension);
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = new THREE.TubeGeometry(curve, this.segments, this.radius, this.radial, false);
+    const geo = new THREE.TubeGeometry(curve, this.segments, this.radius, this.radial, false);
+    const cur = this.mesh.geometry;
+    const pos = cur.attributes.position;
+    if (pos && pos.count === geo.attributes.position.count && cur.attributes.normal) {
+      // same topology: rewrite the existing GPU buffers in place (no buffer churn while animating)
+      pos.array.set(geo.attributes.position.array);
+      pos.needsUpdate = true;
+      cur.attributes.normal.array.set(geo.attributes.normal.array);
+      cur.attributes.normal.needsUpdate = true;
+      cur.computeBoundingSphere();
+      cur.computeBoundingBox();
+      geo.dispose();
+    } else {
+      cur.dispose();
+      this.mesh.geometry = geo;
+    }
     this.curve = curve;
   }
 

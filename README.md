@@ -102,7 +102,18 @@ alorika-sim/
 │   ├── phoneUI.js        phone apps + HUD + compass + summary/leaderboard cards
 │   ├── settings.js       persistent settings, volume channels, color-blind & quality toggles
 │   ├── audio.js          Web Audio sound effects + zone footsteps + ambience
-│   └── api.js            fetch calls to the PHP API + localStorage fallback
+│   ├── api.js            fetch calls to the PHP API + localStorage fallback
+│   ├── voice.js          NPC voice lines: spatial audio, captions, talking mouths
+│   ├── achievements.js   20 unlockables (J)
+│   ├── training.js       Training Center entry (loads the stations below)
+│   ├── tv.js             Alorika TV: showreel, video playlist, theater mode
+│   ├── crimper.js        RJ45 Crimping Station + cable tester
+│   ├── pcBuilder.js      PC Parts Lab: teardown, rebuild, POST, exploded view
+│   ├── videoCall.js      Sir Marco's live video call window
+│   └── stationKit.js     shared 3D/UI helpers for the stations
+├── assets/videos/        your tutorial videos + playlist.json (see VIDEO.md)
+├── assets/voice/         57 voice clips + manifest
+├── tools/                generate_voices.php, build_playlist.php (CLI tools)
 └── api/
     ├── db.php            PDO connection, auto-creates DB/tables, shared scoring
     ├── save_ticket.php   POST: validate + store a ticket result
@@ -119,14 +130,33 @@ There is one hemisphere light and one directional light, with no shadow maps. St
 
 ---
 
+## Training Center
+
+Three hands-on extras you can use any time, outside the ticket queue:
+
+| Where | What |
+|---|---|
+| **Alorika TV** (IT Hub, east wall) | A wall-mounted TV with an animated company showreel: live IT Hub stats, the team, tech tips, a news ticker. It also plays **your own video tutorials**: drop MP4s in `assets/videos/` (see [VIDEO.md](VIDEO.md)). Click it for **theater mode**. |
+| **RJ45 Crimping Station** (Equipment Room, under the T568B poster) | Make a real Cat6 patch cable: cut, strip, untwist, sort the 8 wires (T568B, or T568A for a crossover), trim, insert, crimp both ends, then prove it on the cable tester. The tester catches opens, reversed ends, miswires and **split pairs**. Modes: *Watch Sir Marco*, *Practice*, *Challenge*. Your finished cables pile up in the spares crate. |
+| **PC Parts Lab** (Equipment Room, south wall) | A training PC with a glass side panel: **inspect** every part, **tear it down** in a safe order (shut down, unplug, drain, ESD strap, panel, cables before parts), **rebuild** it (I/O shield first, CPU triangle, thermal paste, RAM in A2 + B2, GPU in the top x16 slot + PCIe power), then press power. Debug LEDs, BIOS beeps and the OS show exactly what works. Includes an **exploded view**, a *Watch Sir Marco* demo and **🕵️ Fault Hunt**: Marco secretly breaks something (a loose RAM stick, a missing power cable, the monitor in the wrong port…) and you diagnose it from the symptoms. |
+
+At the stations, **Sir Marco joins on a live video call**: you see the real 3D Marco at his desk, talking to you.
+
+| Station key | Does |
+|---|---|
+| `Space` | Crimping Station: stop the strip/trim marker, or hold to push / squeeze |
+| `R` | PC Parts Lab: rotate the CPU you are holding |
+| `X` | PC Parts Lab: exploded view on/off |
+
 ## NPC voices
 
-Sir Marco, the employees, the call-centre agents and the PA system talk. There are 43 short, funny voice lines, generated with ElevenLabs and shipped as MP3 files in `assets/voice/`. They come from the speaker's position in 3D and show captions or speech bubbles. **No API key is needed to play.** Toggle the voices with the speech-bubble button (top-right) or **N**. See [VOICE.md](VOICE.md) to add lines.
+Sir Marco, the employees, the call-centre agents and the PA system talk. There are 57 short, funny voice lines, generated with ElevenLabs and shipped as MP3 files in `assets/voice/`. They come from the speaker's position in 3D and show captions or speech bubbles, and the NPCs' mouths move as they talk. **No API key is needed to play.** Toggle the voices with the speech-bubble button (top-right) or **N**. See [VOICE.md](VOICE.md) to add lines.
 
-**Achievements:** press **J** to see ten light-hearted unlockables, such as *Flawless*, *Speedrunner*, *Caffeine Overflow* and *Office Socialite*. They are saved in your browser.
+**Achievements:** press **J** to see twenty light-hearted unlockables, such as *Flawless*, *Speedrunner*, *Cable Guy*, *It POSTs!*, *Fault Finder* and *Thermal Paste Artist*. They are saved in your browser.
 
 ## More docs
 
+- [VIDEO.md](VIDEO.md): how to add your own video tutorials to Alorika TV
 - [VOICE.md](VOICE.md): how the voice system works and how to generate new lines
 - [ASSETS.md](ASSETS.md): the texture pipeline
 - [COLLAB.md](COLLAB.md): how two AI agents share this repo without conflicts

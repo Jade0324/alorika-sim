@@ -1,6 +1,6 @@
 # NPC Voices: ElevenLabs Voice Barks
 
-The office talks. Sir Marco, the employees, the call-centre agents and the PA system have **43 short
+The office talks. Sir Marco, the employees, the call-centre agents and the PA system have **57 short
 voiced lines** ("barks"). They play on game events, come from the speaker's position in 3D, and show a
 caption or a speech bubble.
 
@@ -16,7 +16,7 @@ The clips were generated **once** with ElevenLabs and are shipped as small MP3 f
 | Script | `assets/voice/lines.json` | Every speaker (ElevenLabs `voice_id` + settings) and every line (`id`, `speaker`, `group`, `text`) |
 | Generator | `tools/generate_voices.php` | Calls the ElevenLabs API for missing lines, writes `<id>.mp3`, guards your credit budget |
 | Manifest | `assets/voice/manifest.json` | Generated list of clips that actually exist, so the game never requests a missing file (zero-404 rule) |
-| Runtime | `js/voice.js` + `css/voice.css` | `VoiceDirector`: picks lines, spatial audio, phone/PA filters, captions, bubbles, head-nod animation |
+| Runtime | `js/voice.js` + `css/voice.css` | `VoiceDirector`: picks lines, spatial audio, phone/PA filters, captions, bubbles, talking mouths, head nods, blinking |
 
 `main.js` only adds three lines: the import, `ctx.voice = new VoiceDirector(ctx)` and `ctx.voice.update()` in the loop.
 The voice layer **listens** to game events and never changes game state (see `COLLAB.md`).
@@ -37,15 +37,21 @@ The voice layer **listens** to game events and never changes game state (see `CO
 | Stuck on a step for ~2 minutes | Marco nags you |
 | First time entering the server room | PA: "the server room is not a sauna" |
 | Walking past seated agents | Funny call snippets ("the cloud is not literally in the sky"), from their seat |
+| First walk up to Alorika TV | Marco: "Your tutorial videos will play here soon. No pressure!" |
+| RJ45 Crimping Station | Marco on video call: welcome, the T568B colour song, strip / crimp tips, pass, fail and split-pair reactions |
+| PC Parts Lab | Marco on video call: welcome, I/O-shield and thermal-paste reactions, teardown done, POST success, no-display |
 
 ### Audio modes
 
-- **Spatial**: the voice comes from the NPC's 3D position (HRTF panner, distance falloff). A speech bubble shows over their head, and their head nods with the loudness of the voice.
+- **Spatial**: the voice comes from the NPC's 3D position (HRTF panner, distance falloff). A speech bubble shows over their head.
+- **Talking faces**: every NPC has a mouth that opens with the loudness of the voice, plus a little head nod, in every mode (so you see Sir Marco talk on the video call). Idle NPCs blink every few seconds.
 - **Phone**: Marco when you are not near him, and Grace (who is never on the floor), are band-pass filtered like a phone call (📱 caption).
 - **PA**: the announcer has a band-pass filter plus echo (📢 caption).
 
-Voices duck the ambient room tone, go through the master gain (so **M** mutes them too), and can be toggled
-with the **speech-bubble button** (top-right) or **N**. The setting is saved in `localStorage`.
+Voices duck the ambient room tone (and Alorika TV's sound), go through the master gain (so **M** mutes them too),
+follow the **Voice volume** slider in Settings (`ctx.settings.voiceGain`), and can be toggled with the
+**speech-bubble button** (top-right) or **N**. The setting is saved in `localStorage`.
+While Sir Marco's video call is open in a training station, his words appear in the call window instead of the bottom caption.
 
 ---
 
@@ -86,7 +92,8 @@ or `{ id: 'p_thanks' }`. Add `at: THREE.Vector3` for a spatial source and `prior
 
 - **Account:** free tier, 10,000 credits per month (resets 25 Dec 2026). 8,347 were already used before this work.
 - **The pack:** 43 clips, 2,069 characters (1.1 MB of MP3), cost **1,037 credits** with `eleven_flash_v2_5` (0.5 credit per character).
-- **Left:** 616 credits at the time of writing, enough for roughly 1,000 more characters of flash voice lines.
+- **Training Center pack (3 Dec 2026):** 14 more Marco lines (TV, Crimping Station, PC Parts Lab), 918 characters, **459 credits**.
+- **Left:** 158 credits until the reset on 25 Dec 2026. Plan the next batch (Live Shift / SLA barks, more station reactions) for after the reset.
 - **Sound effects (`/v1/sound-generation`) were not generated.** They cost much more per clip than short voice lines, and the procedural Web Audio SFX already cover every action. See `ROADMAP.md`.
 
 ## Security

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {
   V, box, cyl, plane, torus, roundedBox, mats, std, makeCanvas, canvasTex, labelMat, register, addStation,
-  addCollider, mergeStatic, hitProxy, Tube, Led, LabPanel, richText, escapeHtml, fmtTime, wireTexture, clamp, keep, ease
+  addCollider, mergeStatic, hitProxy, Tube, Led, LabPanel, richText, escapeHtml, fmtTime, wireTexture, clamp, keep, ease, badgeSprite
 } from './stationKit.js';
 
 const STORE = 'alorika_sim_crimp';
@@ -31,6 +31,7 @@ const KEYS = Object.keys(WIRE);
 const STD = { B: ['OW', 'O', 'GW', 'BL', 'BW', 'G', 'BRW', 'BR'], A: ['GW', 'G', 'OW', 'BL', 'BW', 'O', 'BRW', 'BR'] };
 const NATURAL = ['OW', 'O', 'GW', 'G', 'BW', 'BL', 'BRW', 'BR']; // how the pairs come out of the jacket
 const PAIRS = ['orange', 'green', 'blue', 'brown'];
+const SHORT = { OW: 'O/W', O: 'O', GW: 'G/W', BL: 'Bl', BW: 'Bl/W', G: 'G', BRW: 'Br/W', BR: 'Br' };
 const PAIR_CSS = { orange: '#ff8a1f', green: '#2fbf5a', blue: '#2f6bff', brown: '#8b5a2b' };
 const PIN_PAIRS = [[1, 2], [3, 6], [4, 5], [7, 8]];
 const CROSS = { 1: 3, 2: 6, 3: 1, 4: 4, 5: 5, 6: 2, 7: 7, 8: 8 };
@@ -604,7 +605,7 @@ export class CrimpStation {
     head.position.set(-0.2, 0.3, 0.34);
     head.rotation.x = -1.2;
     lamp.add(head);
-    torus(head, 0.065, 0.012, M.plasticLight, 0, 0, 0, 8, 28);
+    torus(head, 0.065, 0.012, M.plasticDark, 0, 0, 0, 8, 28);
     torus(head, 0.054, 0.004, new THREE.MeshBasicMaterial({ color: 0xeaf6ff, toneMapped: false }), 0, 0, -0.007, 6, 28);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.054, 28), new THREE.MeshStandardMaterial({ color: 0xcfe8ff, transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0.2, side: THREE.DoubleSide, depthWrite: false }));
     lens.raycast = () => {};
@@ -706,15 +707,20 @@ export class CrimpStation {
       title: 'Equipment Room — RJ45 Crimping Station',
       zone: 'equipment',
       group: g,
+      // framed so the subject sits right of the coaching panel (which covers the left third)
       viewDefs: {
-        bench: { label: 'Bench View', pos: V(0.05, 1.58, 1.12), target: V(0.02, 0.96, -0.04) },
-        work: { label: 'Close-Up', pos: V(WORK.x, 1.13, 0.2), target: V(WORK.x, TOP, -0.045) },
-        tester: { label: 'Tester', pos: V(-0.46, 1.17, 0.36), target: V(-0.66, TOP + 0.02, -0.04) }
+        bench: { label: 'Bench View', pos: V(-0.33, 1.58, 1.14), target: V(-0.35, 0.96, -0.04) },
+        work: { label: 'Close-Up', pos: V(WORK.x - 0.09, 1.13, 0.2), target: V(WORK.x - 0.09, TOP, -0.045) },
+        tester: { label: 'Tester', pos: V(-0.6, 1.17, 0.36), target: V(-0.8, TOP + 0.02, -0.04) }
       },
       defaultView: 'bench'
     });
 
     mergeStatic(g);
+    this.badge = badgeSprite('🔌 Make your own cable!');
+    this.badge.position.set(0, 1.6, 0);
+    this.badge.visible = !localStorage.getItem('alorika_sim_crimp_seen');
+    g.add(this.badge);
   }
 
   buildCrimper(g) {
@@ -834,6 +840,8 @@ export class CrimpStation {
 
   open() {
     this.active = true;
+    localStorage.setItem('alorika_sim_crimp_seen', '1');
+    this.badge.visible = false;
     this.panel.show();
     this.call.attach(this.panel.callSlot);
     const first = !this.greeted;
@@ -929,8 +937,16 @@ export class CrimpStation {
     }[step];
   }
 
+  /** Camera follows the work: bench for cutting, close-up for the fiddly steps, tester for the test. */
+  followView(step) {
+    const view = { cut: 'bench', nextEnd: 'bench', test: 'tester', result: 'tester' }[step] || 'work';
+    const wb = this.ctx.workbench;
+    if (this.active && wb.active && wb.station === 'crimp' && wb.view !== view) wb.setView(view);
+  }
+
   setStep(step) {
     this.session.step = step;
+    this.followView(step);
     this.meter = null;
     this.selected = null;
     if (step === 'strip') this.meter = this.makeMeter('strip');
@@ -1209,6 +1225,7 @@ export class CrimpStation {
   showNextEnd() {
     const s = this.session;
     s.step = 'nextEnd';
+    this.followView('nextEnd');
     this.render();
     this.marco(s.type === 'crossover' ? 'One end down! For a **crossover**, the other end is **T568A**: green pair and orange pair swap places.' : 'One end down, one to go! Same order on the other end: **T568B**.');
   }
@@ -1240,6 +1257,7 @@ export class CrimpStation {
     const stdName = s.endStd[s.end];
     const live = () => token === this.demoToken && this.session === s;
     s.step = 'strip';
+    this.followView('strip');
     this.render();
     this.sfx.strip();
     await this.rig.strip(2.5);
@@ -1535,6 +1553,7 @@ export class CrimpStation {
     await this.autoEnd(token);
     if (!live()) return;
     s.step = 'test';
+    this.followView('test');
     this.render();
     await this.tweens.wait(0.5);
     if (live()) this.runTest();
@@ -1699,8 +1718,17 @@ export class CrimpStation {
     const endLabel = s.step === 'test' ? 'Both ends' : `End ${s.end + 1} of 2 · T568${s.endStd[s.end]}`;
     const head = `<div class="lp-steps">${steps}</div><div class="lp-steplabel"><span>${s.step === 'nextEnd' ? 'End 1 done ✓' : STEP_LABEL[s.step] || ''}</span><span>${endLabel}${s.demo ? ' · 👀 demo' : s.mode === 'challenge' ? ' · ⏱ challenge' : ''}</span></div>`;
     let body = '';
-    if (s.demo) body = this.demoHtml();
-    else body = this[`${s.step}Html`] ? this[`${s.step}Html`]() : '';
+    if (s.demo) {
+      const dynHtml = head + this.demoSlotsHtml();
+      const dyn = this.panel.body.querySelector('.cr-demo-dyn');
+      if (dyn) {
+        dyn.innerHTML = dynHtml;
+        return;
+      }
+      this.panel.set(`<div class="cr-demo-dyn">${dynHtml}</div>${this.demoHtml()}`);
+      return;
+    }
+    body = this[`${s.step}Html`] ? this[`${s.step}Html`]() : '';
     const foot = `<div class="lp-row cr-foot"><button class="lp-btn ghost small" data-act="quit">✕ Abandon cable</button><button class="lp-btn ghost small" data-act="exit">Exit bench <kbd>Esc</kbd></button></div>`;
     this.panel.set(head + body + foot);
   }
@@ -1730,11 +1758,15 @@ export class CrimpStation {
     return `<div class="cr-chart">${STD[std].map((k, i) => `<div><span class="cr-wire mini" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span><b>${i + 1}</b><small>${WIRE[k].name}</small></div>`).join('')}</div>`;
   }
 
-  demoHtml() {
+  demoSlotsHtml() {
     const s = this.session;
-    const ord = s.step === 'arrange' || s.slots.some(Boolean) ? `<div class="cr-slots demo">${s.slots.map((k, i) => (k ? `<div class="cr-slot filled"><span class="cr-pin">${i + 1}</span><span class="cr-wire" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span></div>` : `<div class="cr-slot"><span class="cr-pin">${i + 1}</span></div>`)).join('')}</div>` : '';
-    return `<p class="lp-lead">👀 <b>Sir Marco is crimping a cable for you.</b> Watch the close-up on the bench and the colour order. Then try it yourself!</p>${ord}
-      <div class="lp-row stretch"><button class="lp-btn ghost" data-act="start:practice">🛠 Skip — let me try</button></div>`;
+    return s.step === 'arrange' || s.slots.some(Boolean) ? `<div class="cr-slots demo">${s.slots.map((k, i) => (k ? `<div class="cr-slot filled"><span class="cr-pin">${i + 1}</span><span class="cr-wire" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span></div>` : `<div class="cr-slot"><span class="cr-pin">${i + 1}</span></div>`)).join('')}</div>` : '';
+  }
+
+  demoHtml() {
+    return `<p class="lp-lead">👀 <b>Sir Marco is crimping a cable for you.</b> Watch the close-up on the bench and the colour order. Then try it yourself!</p>
+      <div class="lp-row stretch"><button class="lp-btn ghost" data-act="start:practice">🛠 Skip: let me try</button></div>
+      <div class="lp-row cr-foot"><button class="lp-btn ghost small" data-act="quit">✕ Stop the demo</button><button class="lp-btn ghost small" data-act="exit">Exit bench <kbd>Esc</kbd></button></div>`;
   }
 
   cutHtml() {
@@ -1773,7 +1805,7 @@ export class CrimpStation {
       if (!k) return `<button type="button" class="cr-slot ${this.selected ? 'target' : ''}" data-act="slot:${i}" data-slot="${i}"><span class="cr-pin">${i + 1}</span><span class="cr-empty"></span></button>`;
       return `<button type="button" class="cr-slot filled ${wrong ? 'wrong' : ''} ${this.selected === k ? 'sel' : ''}" data-act="slot:${i}" data-slot="${i}" data-key="${k}" title="${WIRE[k].name}"><span class="cr-pin">${i + 1}</span><span class="cr-wire" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span></button>`;
     }).join('');
-    const pool = s.pool.map((k) => `<button type="button" class="cr-chip ${this.selected === k ? 'sel' : ''}" data-act="chip:${k}" data-key="${k}" title="${WIRE[k].name}"><span class="cr-wire" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span><small>${WIRE[k].name.replace('-White', '-W')}</small></button>`).join('');
+    const pool = s.pool.map((k) => `<button type="button" class="cr-chip ${this.selected === k ? 'sel' : ''}" data-act="chip:${k}" data-key="${k}" title="${WIRE[k].name}"><span class="cr-wire" data-striped="${WIRE[k].striped ? 1 : 0}" style="${wireStyle(k)}"></span><small>${SHORT[k]}</small></button>`).join('');
     const full = s.slots.every(Boolean);
     return `<p class="lp-lead">${richText(this.coach('arrange'))}</p>
       <div class="cr-plug"><div class="cr-plug-top">RJ45 plug · contacts up · clip down<span>pin 1 ←</span></div><div class="cr-slots">${slots}</div></div>
@@ -1862,6 +1894,7 @@ export class CrimpStation {
     this.group.visible = !this.ctx.state.started || zone === 'equipment' || zone === 'hallway' || this.active;
     if (!this.group.visible) return;
     this.rig.update(dt);
+    if (this.badge.visible) this.badge.position.y = 1.6 + Math.sin(this.time * 2.2) * 0.03;
     for (const u of this.tester.units) u.strip.update(this.time);
     if (!this.active || !this.session) return;
     const s = this.session;
@@ -1869,7 +1902,8 @@ export class CrimpStation {
     // live timer in the header
     if (s.step !== 'result') {
       const t = this.panel.stats.querySelector('.cr-time');
-      if (t) t.textContent = fmtTime(this.time - s.start);
+      const shown = fmtTime(this.time - s.start);
+      if (t && t.textContent !== shown) t.textContent = shown;
     }
 
     // sweeping meter (strip / trim)

@@ -4,9 +4,9 @@ Written December 2026 to hand off the next round of work. **Read `COLLAB.md` fir
 
 ## Where things stand
 
-- **Base game:** a 3D office, tickets #101–#103, a phone HUD, scoring and a MySQL leaderboard with a localStorage fallback. It is tested end to end in a real browser.
-- **Gemini's milestone (in progress):** Training/Pro Mode, quick-reply chat, a cable tester, tickets #104 (RAM/POST) and #105 (DNS/IP terminal), a living office, and a bug-fix bundle.
-- **Claude's milestone (done):** 43 ElevenLabs voice barks with 3D spatial audio, captions, speech bubbles and talking-head animation. See `VOICE.md`.
+- **Base game:** a 3D office, tickets #101–#105, three modes (Guided, Pro, Live Shift), a phone HUD, scoring and a MySQL leaderboard with a localStorage fallback.
+- **Gemini's milestones:** game modes, quick-reply chat, cable tester, tickets #104/#105, PBR lighting and textures, settings (volume channels, colour-blind LEDs, quality), compass, combo, resume shift, fast-travel POIs for the stations.
+- **Claude's milestones:** 57 ElevenLabs voice lines with spatial audio and talking/blinking NPC faces (`VOICE.md`), 19 achievements, and the **Training Center**: Alorika TV with a live showreel and your own video tutorials (`VIDEO.md`), the RJ45 Crimping Station, the PC Parts Lab, and Sir Marco's live 3D video call.
 
 ---
 
@@ -22,6 +22,18 @@ Written December 2026 to hand off the next round of work. **Read `COLLAB.md` fir
 | **InstancedMesh for LEDs and glows** | ~80 LED meshes become 2 draw calls | `rooms.js` |
 | **Pause timers on `visibilitychange`** | Fair timing if the player switches tabs | `tickets.js` |
 
+### Training Center next steps
+
+| Idea | Why | Where |
+|---|---|---|
+| **Record the real tutorials** (crimping, PC teardown, ticket walkthroughs) and drop them in `assets/videos/` | The subject requirement: your own voices and faces. The TV and theater mode are ready | `VIDEO.md`, `tools/build_playlist.php` |
+| **Use your handmade cables in ticket #102** | A cable you crimped (and tested!) replaces the shelf Cat6. A failed one gets caught by the cable tester. Great story | `tickets.js` (Gemini) + `ctx.training.crimper.stats` |
+| **PC Lab "fault hunt" mode** | Marco secretly unplugs one thing (EPS, RAM, PCIe power); you diagnose from the debug LEDs / beeps / screen | `pcBuilder.js` (the POST logic already reports every fault) |
+| **Front-panel header mini-puzzle** | The classic: which pins are PWR_SW? | `pcBuilder.js` |
+| **Leaderboard for lab times** | Best crimp time / fastest clean build | `api/` (Gemini) + `training:*` events |
+| **Marco walks over** to the bench for demos | More alive than a video call | needs NPC path-walking in `rooms.js` |
+| **InstancedMesh LEDs** | The equipment room draws ~400 calls, mostly LED sphere + glow pairs | `rooms.js` (Gemini), see `COLLAB.md` |
+
 ## 2. Gameplay and fun
 
 - **Office chaos events** (random, short, optional): printer jam ("PC LOAD LETTER?!"), a brownout where the lights flicker and a UPS beeps, a "Floor Manager walkthrough" where you must look busy, or a microwave-fish smell alarm (the PA joke pays off).
@@ -36,7 +48,7 @@ Written December 2026 to hand off the next round of work. **Read `COLLAB.md` fir
 
 ### ElevenLabs (already integrated): more of it
 
-The free tier resets **25 Dec 2026** to 10,000 credits. Flash TTS bills ~0.5 credit per character, so that's ~20,000 characters a month.
+The free tier resets **25 Dec 2026** to 10,000 credits (158 left until then). Flash TTS bills ~0.5 credit per character, so that's ~20,000 characters a month.
 
 - **More barks:** add lines to `assets/voice/lines.json`, then run `php tools/generate_voices.php --cost-per-char=0.5`. The best candidates are Shift Mode and SLA warnings, chaos events, and patience barks.
 - **Sound effects** (`POST /v1/sound-generation`, `model_id: eleven_text_to_sound_v3`, `loop: true` for ambience): call-centre murmur loop, server-room hum loop, coffee brewing, printer jam. Generate them **offline** like the voices and ship the MP3s, with the procedural Web Audio sounds as fallback. They cost more than voice lines, so plan the budget.
@@ -79,8 +91,9 @@ Today the chat is scripted, with Gemini's quick replies on top. An LLM would let
 
 ## 5. Next-session checklist
 
-- [ ] Gemini finishes its milestone, and the full playthrough (now 5 tickets) passes.
-- [ ] Each agent commits **only its own lane** (`git add <paths>`); then push.
+- [x] Gemini's milestones (modes, #104/#105, graphics, settings) and Claude's Training Center are committed locally.
+- [ ] Play every station once on the target PC (real GPU), then push. Nothing has been pushed since `962ee20`.
+- [ ] Record and add the video tutorials (see `VIDEO.md`).
 - [ ] After the 25 Dec quota reset, generate the Shift Mode, SLA and chaos-event voice barks.
 - [ ] Decide on the "Ask Sir Marco" LLM chat (needs an Anthropic API key and a model choice) and build `api/mentor.php`.
-- [ ] Add the settings panel and achievements (quick wins with high player impact).
+- [x] Settings panel (Gemini) and achievements (Claude).
