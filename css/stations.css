@@ -308,3 +308,62 @@ body.lab-mode #objective-card { opacity: 0; transform: translateX(-30px); pointe
 
 /* achievements pop up beside (not over) an open training panel */
 body.lab-mode .ach-popup { left: 416px; }
+
+/* ---------------- perf overlay (` key) ---------------- */
+.perf-overlay { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 95; display: none; padding: 5px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.72); color: #c3d0ee; font: 600 12px/1.5 Consolas, "Courier New", monospace; pointer-events: none; text-align: center; }
+.perf-overlay.show { display: block; }
+.perf-overlay b { color: #5dffa0; }
+
+/* ---------------- Sir Marco's call bubble (he talks to you from another room) ---------------- */
+.marco-bubble { position: fixed; left: 18px; bottom: 64px; width: 252px; z-index: 34; pointer-events: none; opacity: 0; transform: translateY(16px) scale(0.96); transform-origin: bottom left; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.2); }
+.marco-bubble.show { opacity: 1; transform: none; }
+.marco-bubble .vc-view { height: 150px; border-radius: 16px; border-width: 5px; }
+.marco-bubble .vc-cap { font-size: 12px; left: 10px; right: 10px; bottom: 8px; }
+body.lab-mode .marco-bubble { display: none; }
+
+/* ---------------- Alorika TV: Watch / Tech Trivia tabs ---------------- */
+.tvt-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 11px; background: rgba(0, 0, 0, 0.3); }
+.tvt-tab { padding: 6px 12px; border-radius: 8px; border: 0; background: transparent; color: #9fb0d0; font: 700 12.5px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+.tvt-tab:hover { color: #fff; }
+.tvt-tab.active { color: #fff; background: linear-gradient(135deg, #1450d8, #2f6bff); }
+.tvt-trivia { display: none; grid-column: 1 / -1; min-height: 0; overflow: auto; background: radial-gradient(ellipse at 50% 0%, rgba(255, 122, 0, 0.12), transparent 60%), linear-gradient(180deg, #120a2e, #0b1f52); }
+.tvt-card.trivia .tvt-stage, .tvt-card.trivia .tvt-list { display: none; }
+.tvt-card.trivia .tvt-trivia { display: block; }
+.tq { max-width: 900px; margin: 0 auto; padding: 26px 28px 22px; color: #fff; }
+.tq-top { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #c3d0ee; }
+.tq-top b { color: #fff; }
+.tq-chip { padding: 4px 10px; border-radius: 999px; background: rgba(255, 207, 63, 0.16); color: #ffcf3f; font-weight: 800; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; }
+.tq-score { margin-left: auto; font-size: 16px; }
+.tq-score i { font-style: normal; color: #ff9a3d; font-weight: 800; margin-left: 6px; }
+.tq-timer { height: 8px; border-radius: 8px; background: rgba(255, 255, 255, 0.1); margin: 12px 0 18px; overflow: hidden; }
+.tq-timer i { display: block; height: 100%; background: linear-gradient(90deg, #19c2b5, #35e0ff); transition: width 0.1s linear; }
+.tq-timer i.low { background: linear-gradient(90deg, #ff4d5e, #ffb020); }
+.tq-q { margin: 0 0 18px; font-size: 26px; line-height: 1.3; }
+.tq-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tq-a {
+  display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; border-radius: 14px; cursor: pointer;
+  background: rgba(8, 18, 42, 0.75); border: 1px solid rgba(160, 190, 255, 0.22); color: #fff; font: 600 16px/1.35 "Segoe UI", system-ui, sans-serif;
+  transition: transform 0.12s, background 0.2s, border-color 0.2s, opacity 0.3s;
+}
+.tq-a:hover:not(:disabled) { transform: translateY(-2px); border-color: #35e0ff; background: rgba(53, 224, 255, 0.12); }
+.tq-a kbd { flex: none; min-width: 30px; text-align: center; font-size: 14px; }
+.tq-a.ok { background: rgba(46, 232, 122, 0.28); border-color: #2ee87a; }
+.tq-a.bad { background: rgba(255, 77, 94, 0.28); border-color: #ff4d5e; animation: crShake 0.4s; }
+.tq-a.dim { opacity: 0.5; }
+.tq-a.gone { opacity: 0.18; text-decoration: line-through; }
+.tq-a:disabled { cursor: default; }
+.tq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.tq-host { color: #ffcf8f; font-size: 14px; font-style: italic; }
+.tq-why { flex-basis: 100%; padding: 11px 14px; border-radius: 12px; font-size: 14.5px; line-height: 1.5; }
+.tq-why.ok { background: rgba(46, 232, 122, 0.12); color: #c9f7dc; }
+.tq-why.bad { background: rgba(255, 77, 94, 0.12); color: #ffd0d5; }
+.tq-lobby, .tq-end { text-align: center; padding-top: 34px; }
+.tq-logo { font: 900 40px/1.1 "Segoe UI", system-ui, sans-serif; letter-spacing: -0.5px; }
+.tq-logo b { color: #ffcf3f; }
+.tq-sub { color: #9fd8ff; margin: 8px 0 18px; font-size: 15px; }
+.tq-rules { list-style: none; padding: 0; margin: 0 auto 18px; display: inline-grid; gap: 6px; text-align: left; color: #d6e0f5; font-size: 15px; }
+.tq-best { color: #ffcf8f; margin-bottom: 18px; font-size: 14px; }
+.tq-big { padding: 14px 26px; font-size: 16px; }
+.tq-end .lp-grade { margin: 0 auto 12px; }
+.tq-end h2 { margin: 0; font-size: 28px; }
+@media (max-width: 900px) { .tq-answers { grid-template-columns: 1fr; } .tvt-tabs { order: 3; } }

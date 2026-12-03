@@ -18,7 +18,8 @@ import { VideoCall } from './videoCall.js';
 const STATIONS = [
   { key: 'tv', path: './tv.js', name: 'AlorikaTV' },
   { key: 'crimper', path: './crimper.js', name: 'CrimpStation' },
-  { key: 'pc', path: './pcBuilder.js', name: 'PcBuilder' }
+  { key: 'pc', path: './pcBuilder.js', name: 'PcBuilder' },
+  { key: 'ducks', path: './ducks.js', name: 'RubberDucks' }
 ];
 
 export class TrainingCenter {
@@ -30,12 +31,44 @@ export class TrainingCenter {
     this.failed = new Set();
     injectCss('css/stations.css');
     this.call = new VideoCall(ctx);
-    for (const prefix of ['tv:', 'crimp:', 'pcbuild:']) installDescriber(ctx, prefix);
+    this.setupRemoteCall();
+    for (const prefix of ['tv:', 'crimp:', 'pcbuild:', 'duck:']) installDescriber(ctx, prefix);
     this.ready = Promise.all(STATIONS.map((s) => this.load(s)));
+    // zone culling + perf overlay (optional module: if it fails, nothing else is affected)
+    import('./perf.js')
+      .then(({ ZoneCulling }) => {
+        this.perf = new ZoneCulling(ctx);
+      })
+      .catch((err) => console.error('[training] perf module could not be loaded', err));
     ctx.bus.on('zone:changed', (zone) => {
       if (zone !== 'equipment' || this.announced || !ctx.state.started) return;
       this.announced = true;
       setTimeout(() => ctx.hud.toast('🔌 New here: the RJ45 Crimping Station and 🖥️ the PC Parts Lab. Click a bench to try them!', 'info', 5200), 900);
+    });
+  }
+
+  /** When Sir Marco talks to you from another room, his face pops up in a small call bubble. */
+  setupRemoteCall() {
+    const { ctx } = this;
+    this.bubble = document.createElement('div');
+    this.bubble.className = 'marco-bubble';
+    document.body.appendChild(this.bubble);
+    this.remoteCall = new VideoCall(ctx);
+    this.remoteCall.attach(this.bubble);
+    ctx.bus.on('voice:start', ({ speaker, mode, text, duration }) => {
+      if (speaker !== 'marco' || mode !== 'phone' || this.call.active || !ctx.state.started) return;
+      clearTimeout(this.bubbleTimer);
+      this.remoteCall.start(null, { instant: true });
+      this.remoteCall.say(text, { hold: Math.max(1.5, duration - 0.5) });
+      this.bubble.classList.add('show');
+    });
+    ctx.bus.on('voice:end', ({ speaker }) => {
+      if (speaker !== 'marco') return;
+      clearTimeout(this.bubbleTimer);
+      this.bubbleTimer = setTimeout(() => {
+        this.bubble.classList.remove('show');
+        this.remoteCall.end();
+      }, 900);
     });
   }
 
@@ -52,6 +85,15 @@ export class TrainingCenter {
 
   update(dt, t) {
     this.tweens.update(dt);
+    if (this.perf) {
+      try {
+        this.perf.update(dt);
+      } catch (err) {
+        console.error('[training] zone culling disabled after an error', err);
+        this.perf.setEnabled(false);
+        this.perf = null;
+      }
+    }
     for (const s of this.stations) {
       if (this.failed.has(s)) continue;
       try {
@@ -62,14 +104,18 @@ export class TrainingCenter {
       }
     }
     this.call.update(dt);
+    this.remoteCall.update(dt);
   }
 
   afterRender() {
+    if (this.perf) this.perf.captureMainStats();
     try {
       this.call.render();
+      if (this.remoteCall.active) this.remoteCall.render();
     } catch (err) {
       console.error('[training] video call render failed', err);
       this.call.end();
+      this.remoteCall.end();
     }
   }
 }

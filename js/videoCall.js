@@ -13,6 +13,7 @@ export class VideoCall {
   constructor(ctx) {
     this.ctx = ctx;
     this.camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.05, 40);
+    this.camera.layers.enableAll(); // Marco's room may be zone-culled for the main camera (perf.js)
     this.active = false;
     this.connected = false;
     this.startedAt = 0;
@@ -45,7 +46,7 @@ export class VideoCall {
     return Array.isArray(npcs) ? npcs.find((n) => n.name === 'marco' && n.head) : null;
   }
 
-  start(greeting = null) {
+  start(greeting = null, { instant = false } = {}) {
     if (this.active) {
       if (greeting) this.say(greeting);
       return;
@@ -53,6 +54,13 @@ export class VideoCall {
     this.active = true;
     this.connected = false;
     this.startedAt = performance.now() / 1000;
+    if (instant) {
+      this.connected = true;
+      this.el.classList.add('show');
+      this.el.classList.remove('connecting');
+      if (greeting) this.say(greeting);
+      return;
+    }
     this.el.classList.add('show', 'connecting');
     if (this.ctx.audio && typeof this.ctx.audio.ring === 'function' && this.ctx.audio.ctx) this.ctx.audio.ring();
     clearTimeout(this.connectTimer);

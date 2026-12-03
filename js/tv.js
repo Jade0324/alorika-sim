@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { getLeaderboard } from './api.js';
+import { TechTrivia } from './trivia.js';
 import {
   V, box, cyl, plane, roundedBox, mats, std, makeCanvas, canvasTex, roundRect, labelMat, register, mergeStatic,
   escapeHtml, Led, glowTexture
@@ -55,7 +56,9 @@ const HEADLINES = [
   'IT TIP: Lock your PC with Win + L. Yes, even for a coffee run.',
   'CAFETERIA: Pancit Friday is back by popular demand',
   'SECURITY: Nobody from IT will ever ask for your password. Not even Sir Marco.',
-  'TRIVIA: The first computer "bug" was a real moth, found in 1947'
+  'TRIVIA: The first computer "bug" was a real moth, found in 1947',
+  'RUMOUR: seven rubber ducks are hiding somewhere on Floor 3. Quack.',
+  'NEW: Tech Trivia on Alorika TV: click the TV and beat Sir Marco’s quiz'
 ];
 
 const TIPS = ['t568b', 'esd', 'power', 'dns', 'layer1', 'paste'];
@@ -746,6 +749,8 @@ export class AlorikaTV {
     this.reel = new Showreel(ctx, this);
     this.music = new TvMusic(ctx.audio);
 
+    this.trivia = new TechTrivia(ctx);
+    this.theaterTab = 'watch';
     this.build();
     this.buildTheater();
     this.loadPlaylist();
@@ -971,6 +976,7 @@ export class AlorikaTV {
       <div class="tvt-card" role="dialog" aria-label="Alorika TV">
         <header class="tvt-head">
           <div class="tvt-brand"><span class="tvt-dot"></span>ALORIKA TV <small>LIVE</small></div>
+          <div class="tvt-tabs"><button type="button" class="tvt-tab active" data-tv="tab:watch">📺 Watch</button><button type="button" class="tvt-tab" data-tv="tab:trivia">🎮 Tech Trivia</button></div>
           <div class="tvt-now" id="tvt-now">Company showreel</div>
           <button type="button" class="tvt-btn" data-tv="sound" id="tvt-sound"></button>
           <button type="button" class="tvt-close" data-tv="close" aria-label="Close">&times;</button>
@@ -982,6 +988,7 @@ export class AlorikaTV {
             <div id="tvt-items"></div>
             <p class="tvt-hint">Your trainers' video tutorials appear here once they are added to the playlist.</p>
           </aside>
+          <div class="tvt-trivia" id="tvt-trivia"></div>
         </div>
         <footer class="tvt-foot"><kbd>Esc</kbd> back to work &middot; the TV keeps playing in the IT Hub</footer>
       </div>`;
@@ -991,6 +998,7 @@ export class AlorikaTV {
     this.hiCanvas = makeCanvas(1280, 720);
     this.hiG = this.hiCanvas.getContext('2d');
     this.hiCanvas.className = 'tvt-canvas';
+    this.trivia.mount(el.querySelector('#tvt-trivia'));
     el.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-tv]');
       if (e.target === el) this.closeTheater();
@@ -999,6 +1007,7 @@ export class AlorikaTV {
       if (act === 'close') this.closeTheater();
       else if (act === 'sound') this.toggleSound();
       else if (act === 'reel') this.setProgram('showreel');
+      else if (act === 'tab:watch' || act === 'tab:trivia') this.setTheaterTab(act.slice(4));
       else if (act.startsWith('vid:')) this.setProgram('video', Number(act.slice(4)));
     });
     window.addEventListener('keydown', (e) => {
@@ -1007,6 +1016,9 @@ export class AlorikaTV {
         e.preventDefault();
         e.stopPropagation();
         this.closeTheater();
+      } else if (this.theaterTab === 'trivia' && !e.repeat && this.trivia.key(e)) {
+        e.preventDefault();
+        e.stopPropagation();
       } else if (!(e.target instanceof HTMLInputElement)) {
         e.stopPropagation(); // keep WASD / phone keys from leaking into the game
       }
@@ -1028,6 +1040,34 @@ export class AlorikaTV {
     host.innerHTML = items.join('');
     const now = this.theater.querySelector('#tvt-now');
     if (now) now.textContent = this.program.kind === 'video' ? `Now playing: ${this.currentVideo()?.title || 'Tutorial'}` : 'Now playing: Company showreel';
+  }
+
+  /** 📺 Watch ↔ 🎮 Tech Trivia (a playing tutorial pauses while you quiz). */
+  setTheaterTab(tab) {
+    if (tab === this.theaterTab) return;
+    this.theaterTab = tab;
+    const card = this.theater.querySelector('.tvt-card');
+    card.classList.toggle('trivia', tab === 'trivia');
+    this.theater.querySelectorAll('.tvt-tab').forEach((b) => b.classList.toggle('active', b.dataset.tv === `tab:${tab}`));
+    if (tab === 'trivia') {
+      if (this.video && !this.video.paused) {
+        this.video.pause();
+        this.pausedForTrivia = true;
+      }
+      const now = this.theater.querySelector('#tvt-now');
+      if (now) now.textContent = 'Tech Trivia · hosted by Sir Marco';
+      this.trivia.render();
+    } else {
+      if (this.pausedForTrivia && this.video && this.program.kind === 'video') this.video.play().catch(() => {});
+      this.pausedForTrivia = false;
+      this.renderPlaylist();
+    }
+    if (this.ctx.audio && typeof this.ctx.audio.tap === 'function') this.ctx.audio.tap();
+  }
+
+  /** The in-world TV shows the quiz while someone plays it. */
+  triviaOnTv() {
+    return this.theaterOpen && this.theaterTab === 'trivia';
   }
 
   updateTheaterStage() {
@@ -1060,6 +1100,12 @@ export class AlorikaTV {
   closeTheater() {
     if (!this.theaterOpen) return;
     this.theaterOpen = false;
+    if (this.pausedForTrivia) {
+      this.pausedForTrivia = false;
+      this.theaterTab = 'watch';
+      this.theater.querySelector('.tvt-card').classList.remove('trivia');
+      this.theater.querySelectorAll('.tvt-tab').forEach((b) => b.classList.toggle('active', b.dataset.tv === 'tab:watch'));
+    }
     if (this.video) {
       this.video.controls = false;
       if (this.video.parentElement !== this.hiddenHost) this.hiddenHost.appendChild(this.video);
@@ -1129,7 +1175,22 @@ export class AlorikaTV {
     if (wantMusic && this.ensureAudio()) this.music.start(this.mix);
     else this.music.stop();
 
-    if (this.program.kind === 'showreel') {
+    // screen texture: the quiz (canvas) while trivia is on, otherwise the programme
+    const triviaOn = this.triviaOnTv();
+    if (triviaOn) this.trivia.update(dt);
+    const wantMap = triviaOn || this.program.kind !== 'video' || !this.videoTex ? this.canvasTex : this.videoTex;
+    if (this.screenMat.map !== wantMap) {
+      this.screenMat.map = wantMap;
+      this.screenMat.needsUpdate = true;
+    }
+    if (triviaOn) {
+      this.drawAccum += dt;
+      if (this.drawAccum >= 1 / 12) {
+        this.drawAccum = 0;
+        this.drawTrivia(this.g, this.canvas.width, this.canvas.height, this.time);
+        this.canvasTex.needsUpdate = true;
+      }
+    } else if (this.program.kind === 'showreel') {
       this.drawAccum += dt;
       if (inView && this.drawAccum >= 1 / 24) {
         this.drawAccum = 0;
@@ -1154,6 +1215,81 @@ export class AlorikaTV {
 
     // refresh leaderboard occasionally
     if (Math.floor(this.time) % 90 === 0 && Math.floor(this.time - dt) % 90 !== 0) this.reel.refreshLeaders();
+  }
+
+  /** The quiz as seen on the wall TV (1280×720 design space). */
+  drawTrivia(g, cw, ch, t) {
+    const v = this.trivia.view();
+    g.save();
+    g.scale(cw / W, ch / H);
+    const grd = g.createLinearGradient(0, 0, W, H);
+    grd.addColorStop(0, '#120a2e');
+    grd.addColorStop(1, '#0b2a6e');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 3; i++) {
+      const x = W * (0.2 + 0.3 * i) + Math.sin(t * 0.7 + i * 2) * 120;
+      const rg = g.createRadialGradient(x, 0, 0, x, 0, 520);
+      rg.addColorStop(0, ['rgba(255,122,0,0.22)', 'rgba(53,224,255,0.2)', 'rgba(201,167,255,0.2)'][i]);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg;
+      g.fillRect(0, 0, W, H);
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#ffcf3f';
+    g.font = `900 54px ${FONT}`;
+    g.fillText('🎮 ALORIKA TECH TRIVIA', W / 2, 150);
+    g.fillStyle = '#9fd8ff';
+    g.font = `700 24px ${FONT}`;
+    g.fillText(v.state === 'lobby' ? 'hosted by Sir Marco · click the TV to play!' : `Question ${Math.min(v.i + 1, v.n)}/${v.n}  ·  ⭐ ${v.score || 0}${v.streak >= 3 ? '  ·  🔥 x2' : ''}`, W / 2, 192);
+    if (v.state === 'question' || v.state === 'reveal') {
+      const c = v.cur;
+      g.fillStyle = '#ffffff';
+      g.font = `800 40px ${FONT}`;
+      wrap(g, c.q, W / 2, 262, 1040, 48);
+      c.options.forEach((txt, k) => {
+        const x = 150 + (k % 2) * 500;
+        const y = 380 + Math.floor(k / 2) * 110;
+        let fill = 'rgba(8,18,42,0.8)';
+        if (v.state === 'reveal') fill = k === c.correct ? 'rgba(46,232,122,0.85)' : k === v.chosen ? 'rgba(255,77,94,0.85)' : 'rgba(8,18,42,0.45)';
+        if (c.hidden.has(k)) fill = 'rgba(8,18,42,0.2)';
+        g.fillStyle = fill;
+        roundRect(g, x, y, 480, 90, 18);
+        g.fill();
+        g.fillStyle = c.hidden.has(k) ? 'rgba(255,255,255,0.25)' : '#ffffff';
+        g.textAlign = 'left';
+        g.font = `900 30px ${FONT}`;
+        g.fillText('ABCD'[k], x + 24, y + 56);
+        g.font = `700 26px ${FONT}`;
+        g.fillText(clip(g, txt, 400), x + 70, y + 55);
+        g.textAlign = 'center';
+      });
+      if (v.state === 'question') {
+        g.fillStyle = 'rgba(255,255,255,0.15)';
+        g.fillRect(150, 612, 980, 14);
+        g.fillStyle = v.timeLeft < 5 ? '#ff4d5e' : '#35e0ff';
+        g.fillRect(150, 612, 980 * Math.max(0, v.timeLeft / v.time), 14);
+      }
+    } else if (v.state === 'end') {
+      g.fillStyle = '#ffffff';
+      g.font = `900 72px ${FONT}`;
+      g.fillText(`${v.correct}/${v.n} correct`, W / 2, 360);
+      g.font = `800 44px ${FONT}`;
+      g.fillStyle = '#ffcf3f';
+      g.fillText(`${v.score} points`, W / 2, 440);
+    } else {
+      g.fillStyle = '#ffffff';
+      g.font = `800 40px ${FONT}`;
+      g.fillText('10 questions · streaks double your points', W / 2, 380);
+      g.fillStyle = '#ffcf3f';
+      g.fillText(v.best && v.best.games ? `Best score: ${v.best.score}` : 'No high score yet!', W / 2, 460);
+    }
+    g.restore();
+    g.save();
+    g.scale(cw / W, ch / H);
+    this.reel.drawChrome(g, t);
+    g.restore();
   }
 
   sampleAmbient() {

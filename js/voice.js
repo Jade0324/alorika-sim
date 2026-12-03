@@ -360,8 +360,10 @@ export class VoiceDirector {
     item.source = src;
     item.pos = mode === 'space' ? pos : null;
     this.duck(true);
+    this.ctx.bus.emit('voice:start', { speaker, mode, id: item.clip.id, text: item.clip.text, duration: buf.duration });
     this.showCaption(item.clip, mode, item.name);
     src.onended = () => {
+      this.ctx.bus.emit('voice:end', { speaker, id: item.clip.id });
       this.releaseHead(item);
       if (this.current !== item) return;
       this.duck(false);
@@ -375,6 +377,7 @@ export class VoiceDirector {
   stop(clearQueue = true) {
     if (clearQueue) this.queue.length = 0;
     const item = this.current;
+    if (item && item.clip) this.ctx.bus.emit('voice:end', { speaker: item.clip.speaker, id: item.clip.id });
     this.current = null;
     if (item) this.releaseHead(item);
     if (item && item.source) {
@@ -501,8 +504,8 @@ export class VoiceDirector {
 
   showCaption(clip, mode, nameOverride = null) {
     // during Sir Marco's video call the call window already shows what he says
-    const call = this.ctx.training && this.ctx.training.call;
-    if (clip.speaker === 'marco' && call && call.active) return;
+    const tc = this.ctx.training;
+    if (clip.speaker === 'marco' && tc && [tc.call, tc.remoteCall].some((c) => c && c.active)) return;
     const icon = mode === 'phone' ? '📱' : mode === 'pa' ? '📢' : '💬';
     this.caption.querySelector('.vc-icon').textContent = icon;
     const name = this.caption.querySelector('.vc-name');

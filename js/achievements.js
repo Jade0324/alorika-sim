@@ -27,7 +27,9 @@ const LIST = [
   { id: 'post', icon: '🖥️', title: 'It POSTs!', desc: 'Rebuild the training PC and boot it.' },
   { id: 'paste', icon: '🧴', title: 'Thermal Paste Artist', desc: 'Use the ENTIRE tube of thermal paste. Why?!' },
   { id: 'shield', icon: '🛡️', title: 'The I/O Shield Club', desc: 'Forget the I/O shield. Everybody does, once.' },
-  { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Marco sabotaged (Fault Hunt).' }
+  { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Marco sabotaged (Fault Hunt).' },
+  { id: 'ducks', icon: '🦆', title: 'Rubber Duck Debugger', desc: 'Find all 7 rubber ducks hidden around the office.' },
+  { id: 'trivia', icon: '🎓', title: 'Know-It-All', desc: 'Get 8 or more right in Tech Trivia on Alorika TV.' }
 ];
 
 export class Achievements {
@@ -54,6 +56,17 @@ export class Achievements {
 
   save() {
     localStorage.setItem(STORE_KEY, JSON.stringify([...this.unlocked]));
+  }
+
+  /** Every achievement definition ({ id, icon, title, desc }), for other lanes' UIs. */
+  get all() {
+    return LIST;
+  }
+
+  /** "🦆 Rubber Duck Debugger" for an id, or null if unknown (e.g. for the end-of-shift card). */
+  label(id) {
+    const a = LIST.find((x) => x.id === id);
+    return a ? `${a.icon} ${a.title}` : null;
   }
 
   buildUi() {
@@ -114,6 +127,12 @@ export class Achievements {
       if (phase === 'paste' && paste === 'tube') this.unlock('paste');
       if (phase === 'shield') this.unlock('shield');
       if (phase === 'fault') this.unlock('detective');
+    });
+    bus.on('training:duck', ({ found, total } = {}) => {
+      if (found >= total) this.unlock('ducks');
+    });
+    bus.on('training:trivia', ({ correct } = {}) => {
+      if (correct >= 8) this.unlock('trivia');
     });
   }
 
