@@ -45,6 +45,9 @@ export class Interactions {
     this.lastCamQuat = new THREE.Quaternion();
     this.swapped = [];
     this.highlightCache = new Map();
+    this.targetCacheKey = '';
+    this.targetCacheLen = -1;
+    this.targetCache = [];
 
     this.outlineBox = new THREE.Box3();
     this.outline = new THREE.Box3Helper(this.outlineBox, 0x35e0ff);
@@ -82,6 +85,24 @@ export class Interactions {
     return true;
   }
 
+  activeTargets() {
+    const wb = this.ctx.workbench;
+    const list = this.ctx.world.interactables;
+    const key = wb.active ? `wb:${wb.station}` : wb.returning ? 'none' : 'explore';
+    if (key === this.targetCacheKey && list.length === this.targetCacheLen) return this.targetCache;
+    this.targetCacheKey = key;
+    this.targetCacheLen = list.length;
+    const objs = [];
+    if (key !== 'none') {
+      for (const entry of list) {
+        if (!this.isActive(entry)) continue;
+        for (const o of entry.objects) objs.push(o);
+      }
+    }
+    this.targetCache = objs;
+    return objs;
+  }
+
   pick() {
     if (document.pointerLockElement === this.ctx.canvas) {
       this.pointer.set(0, 0);
@@ -90,19 +111,41 @@ export class Interactions {
       this.pointerInside = true;
     }
     if (!this.pointerInside) return null;
+    const targets = this.activeTargets();
+    if (!targets.length) return null;
+
+    this.raycaster.far = 40;
     this.raycaster.setFromCamera(this.pointer, this.ctx.camera);
-    const hits = this.raycaster.intersectObject(this.ctx.world.root, true);
-    for (const hit of hits) {
+
+    // Phase 1: raycast only active interactable roots (skips all walls & other rooms when not hovering a target)
+    const candHits = this.raycaster.intersectObjects(targets, true);
+    let candidate = null;
+    for (const hit of candHits) {
       if (!visibleDeep(hit.object)) continue;
       const entry = findEntry(hit.object);
-      if (entry) {
-        if (this.isActive(entry)) return { entry, distance: hit.distance, point: hit.point };
-        continue; // inactive interactables are see-through
+      if (entry && this.isActive(entry)) {
+        candidate = { entry, distance: hit.distance, point: hit.point };
+        break;
       }
-      if (hit.object.material && hit.object.material.visible === false) continue;
-      return null; // blocked by a wall / furniture
     }
-    return null;
+    if (!candidate) return null;
+
+    // Phase 2: verify no solid wall or chassis blocks line-of-sight strictly closer than the candidate
+    const wb = this.ctx.workbench;
+    const occluderRoot = wb.active && this.ctx.world.stations[wb.station]?.group
+      ? this.ctx.world.stations[wb.station].group
+      : this.ctx.world.root;
+    this.raycaster.far = Math.max(0.01, candidate.distance - 0.002);
+    const blockers = this.raycaster.intersectObject(occluderRoot, true);
+    this.raycaster.far = 40;
+    for (const hit of blockers) {
+      if (!visibleDeep(hit.object)) continue;
+      if (hit.object.material && hit.object.material.visible === false) continue;
+      const entry = findEntry(hit.object);
+      if (entry) continue; // same/other interactables do not occlude as solid walls
+      return null; // blocked by a wall / furniture / closed chassis
+    }
+    return candidate;
   }
 
   canInteract() {

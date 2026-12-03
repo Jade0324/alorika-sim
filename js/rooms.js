@@ -218,27 +218,28 @@ const LED_HEX_CB = { off: 0x15181d, green: 0x00f0ff, red: 0xff3b9a, amber: 0xffe
 let colorBlindLeds = false;
 
 class Led {
-  constructor(parent, pos, { size = 0.006, color = 'off', mode = 'solid', rate = 1.5, normal = Z_AXIS, glowTex }) {
-    this.mat = new THREE.MeshBasicMaterial({ color: LED_HEX.off, toneMapped: false });
-    this.mesh = keep(new THREE.Mesh(LED_GEO, this.mat));
-    this.mesh.scale.setScalar(size);
-    this.mesh.position.copy(pos);
-    parent.add(this.mesh);
-    this.glow = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })
-    );
-    this.glow.scale.setScalar(size * 6);
-    this.glow.position.copy(pos).addScaledVector(normal, size * 0.7);
-    this.glow.raycast = () => {};
-    parent.add(this.glow);
+  constructor(parent, pos, { size = 0.006, color = 'off', mode = 'solid', rate = 1.5, normal = Z_AXIS } = {}) {
+    this.parent = parent;
+    this.localPos = pos.clone();
+    this.localGlowPos = pos.clone().addScaledVector(normal, size * 0.7);
+    this.size = size;
     this.phase = Math.random() * Math.PI * 2;
+    this.color = 'off';
+    this.mode = 'solid';
+    this.rate = 1.5;
+    this.hex = LED_HEX.off;
+    this.lastOn = null;
+    this.lastHex = -1;
+    this.lastVis = null;
+    this.lastX = NaN;
+    this.lastY = NaN;
+    this.lastZ = NaN;
     this.set(color, mode, rate);
   }
 
   refreshColor() {
     const pal = colorBlindLeds ? LED_HEX_CB : LED_HEX;
     this.hex = pal[this.color] ?? pal.off;
-    this.glow.material.color.setHex(this.hex);
   }
 
   set(color, mode = 'solid', rate = 1.5) {
@@ -248,13 +249,12 @@ class Led {
     this.refreshColor();
   }
 
-  update(t) {
-    let on = this.color !== 'off';
-    if (on && this.mode === 'blink') on = Math.sin(t * this.rate * Math.PI * 2 + this.phase) > 0;
-    else if (on && this.mode === 'flicker') on = Math.sin(t * 23 + this.phase) + Math.sin(t * 37 + this.phase * 2) > -0.4;
-    else if (on && colorBlindLeds && this.color === 'red') on = Math.sin(t * 9 + this.phase) > -0.35;
-    this.mat.color.setHex(on ? this.hex : LED_HEX.off);
-    this.glow.visible = on;
+  isOn(t) {
+    if (this.color === 'off') return false;
+    if (this.mode === 'blink') return Math.sin(t * this.rate * Math.PI * 2 + this.phase) > 0;
+    if (this.mode === 'flicker') return Math.sin(t * 23 + this.phase) + Math.sin(t * 37 + this.phase * 2) > -0.4;
+    if (colorBlindLeds && this.color === 'red') return Math.sin(t * 9 + this.phase) > -0.35;
+    return true;
   }
 }
 
@@ -486,11 +486,11 @@ function buildPC(parent, M, x, y, z, glowTex, leds) {
   // USB ports
   for (let k = 0; k < 3; k++) {
     box(g, 0.014, 0.006, 0.004, M.portBlack, 0.03, 0.27 - k * 0.014, -0.2265);
-    box(g, 0.01, 0.002, 0.003, std(0x2f6bff, 0.5), 0.03, 0.27 - k * 0.014, -0.2275);
+    box(g, 0.01, 0.002, 0.003, M.cableBlue, 0.03, 0.27 - k * 0.014, -0.2275);
   }
   // audio jacks
-  [0x46c35a, 0x4aa3ff, 0xff7aa8].forEach((c, k) => {
-    const j = cyl(g, 0.0035, 0.0035, 0.004, std(c, 0.5), -0.03, 0.25 - k * 0.012, -0.2265, 8);
+  [M.leaf, M.blue, M.red].forEach((jm, k) => {
+    const j = cyl(g, 0.0035, 0.0035, 0.004, jm, -0.03, 0.25 - k * 0.012, -0.2265, 8);
     j.rotation.x = Math.PI / 2;
   });
   // HDMI port (video out)
@@ -719,8 +719,9 @@ export function buildWorld(scene) {
     interactables.push(entry);
     return entry;
   };
-  const addScreen = (mode, data = {}) => {
+  const addScreen = (mode, data = {}, zone = null) => {
     const s = new TX.ScreenTexture({ mode, data });
+    s.zone = zone;
     screens.push(s);
     return s;
   };
@@ -983,14 +984,14 @@ export function buildWorld(scene) {
   marcoDesk.rotation.y = Math.PI / 2;
   root.add(marcoDesk);
   buildDesk(marcoDesk, M, { width: 1.8 });
-  const marcoScreen = addScreen('terminal');
+  const marcoScreen = addScreen('terminal', {}, 'hub');
   const marcoStand = buildMonitorStand(marcoDesk, M, -0.35, -0.08);
   marcoStand.userData.keep = false;
   const marcoMon = buildMonitorPanel(M, screenMat(marcoScreen), glowTex, leds, logoMat);
   marcoMon.group.position.set(-0.35, 1.11, -0.06);
   marcoMon.group.userData.keep = false;
   marcoDesk.add(marcoMon.group);
-  const marcoScreen2 = addScreen('queue', { tickets: [], user: 'Marco' });
+  const marcoScreen2 = addScreen('queue', { tickets: [], user: 'Marco' }, 'hub');
   buildMonitorStand(marcoDesk, M, 0.35, -0.08).userData.keep = false;
   const marcoMon2 = buildMonitorPanel(M, screenMat(marcoScreen2), glowTex, leds, logoMat);
   marcoMon2.group.position.set(0.35, 1.11, -0.06);
@@ -1029,7 +1030,7 @@ export function buildWorld(scene) {
   ojtDesk.rotation.y = -Math.PI / 2;
   root.add(ojtDesk);
   buildDesk(ojtDesk, M, { width: 1.6 });
-  const ojtScreen = addScreen('queue', { tickets: [], user: 'Trainee' });
+  const ojtScreen = addScreen('queue', { tickets: [], user: 'Trainee' }, 'hub');
   buildMonitorStand(ojtDesk, M, 0, -0.08).userData.keep = false;
   const ojtMon = buildMonitorPanel(M, screenMat(ojtScreen), glowTex, leds, logoMat);
   ojtMon.group.position.set(0, 1.11, -0.06);
@@ -1418,7 +1419,7 @@ export function buildWorld(scene) {
   box(table, 1.5, 0.006, 0.7, M.esdMat, 0, 0.903, 0);
   for (const sx of [-0.75, 0.75]) for (const sz of [-0.35, 0.35]) box(table, 0.04, 0.88, 0.04, M.metal, sx, 0.44, sz);
   // Bench diagnostic monitor (left side of ESD mat)
-  const screenBench = addScreen('postError', { user: 'Mika' });
+  const screenBench = addScreen('postError', { user: 'Mika' }, 'equipment');
   const benchStand = buildMonitorStand(table, M, -0.46, -0.14);
   benchStand.position.y = 0.15;
   benchStand.userData.keep = false;
@@ -1718,7 +1719,7 @@ export function buildWorld(scene) {
   buildCubicle({ x: -8.1, z: 7, sides: [1], screen: decoDesktop, nameplate: ['Rhea Santos', 'CSR · Telco Care'] });
   addAgent(-8.1, { shirt: 0x6c4ab6, skin: 0xd9a27e, hair: 0x2a1a10, hairStyle: 'bun' });
 
-  const screenA = addScreen('glitch', { user: 'Jessa' });
+  const screenA = addScreen('glitch', { user: 'Jessa' }, 'cubicleA');
   const cubA = buildCubicle({ x: -6, z: 7, sides: [-1, 1], screen: screenA, nameplate: ['Jessa Villanueva', 'CSR · Telco Care'], interactive: true });
   const ghostMat = new THREE.MeshBasicMaterial({ color: 0x35e0ff, transparent: true, opacity: 0.22, depthWrite: false });
   const ghost = keep(new THREE.Mesh(UNIT_BOX, ghostMat));
@@ -1893,7 +1894,7 @@ export function buildWorld(scene) {
   register([jessa.group, jessaSeated.group], 'npc:jessa', 'Jessa Villanueva (CSR)', { range: 3.4 });
 
   /* ----- Cubicle A East — Ken Bautista (Ticket #105: DNS & IP Network Diagnostics) ----- */
-  const screenC = addScreen('dnsError', { user: 'Ken' });
+  const screenC = addScreen('dnsError', { user: 'Ken' }, 'cubicleA');
   const cubC = buildCubicle({ x: -3.9, z: 7, sides: [-1], screen: screenC, nameplate: ['Ken Bautista', 'CSR · Telco Care'], interactive: true });
   cubC.stand.userData.keep = false;
   cubC.mon.powerLed.set('blue');
@@ -1966,7 +1967,7 @@ export function buildWorld(scene) {
   addAgent(3.9, { shirt: 0xe0a526, skin: 0xc68e65, hair: 0x1a1a1a, hairStyle: 'long' });
   addAgent(8.1, { shirt: 0x3a6ea5, skin: 0xd9a27e, hair: 0x3b2618 });
 
-  const screenB = addScreen('noInternet', { user: 'Paolo' });
+  const screenB = addScreen('noInternet', { user: 'Paolo' }, 'cubicleB');
   const cubB = buildCubicle({ x: 6, z: 7, sides: [-1, 1], screen: screenB, nameplate: ['Paolo Reyes', 'CSR · Billing'], interactive: true });
   cubB.stand.userData.keep = false;
   cubB.mon.powerLed.set('blue');
@@ -2227,22 +2228,169 @@ export function buildWorld(scene) {
     });
   }
 
-  /* ---------------- 3D confetti celebration pool ---------------- */
+  /* ---------------- Batched LEDs (1 InstancedMesh + 1 Points) ---------------- */
+  root.updateMatrixWorld(true);
+  const ledCount = Math.max(1, leds.length);
+  const ledInst = keep(new THREE.InstancedMesh(LED_GEO, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), ledCount));
+  ledInst.frustumCulled = false;
+  ledInst.userData.noCull = true;
+  ledInst.raycast = () => {};
+  root.add(ledInst);
+
+  const glowPosArr = new Float32Array(ledCount * 3);
+  const glowColArr = new Float32Array(ledCount * 3);
+  const glowSizeArr = new Float32Array(ledCount);
+  const glowGeo = new THREE.BufferGeometry();
+  const glowPosAttr = new THREE.BufferAttribute(glowPosArr, 3);
+  const glowColAttr = new THREE.BufferAttribute(glowColArr, 3);
+  const glowSizeAttr = new THREE.BufferAttribute(glowSizeArr, 1);
+  glowGeo.setAttribute('position', glowPosAttr);
+  glowGeo.setAttribute('aColor', glowColAttr);
+  glowGeo.setAttribute('aSize', glowSizeAttr);
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: glowTex },
+      uHalfHeight: { value: (typeof window !== 'undefined' ? window.innerHeight : 768) * 0.5 }
+    },
+    vertexShader: `
+      attribute vec3 aColor;
+      attribute float aSize;
+      varying vec3 vColor;
+      uniform float uHalfHeight;
+      void main() {
+        vColor = aColor;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPos;
+        gl_PointSize = aSize <= 0.0 ? 0.0 : clamp(aSize * projectionMatrix[1][1] * uHalfHeight / max(0.05, -mvPos.z), 0.0, 96.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      varying vec3 vColor;
+      void main() {
+        vec4 tex = texture2D(uMap, gl_PointCoord);
+        if (tex.a < 0.01) discard;
+        gl_FragColor = vec4(vColor * tex.rgb, tex.a);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false
+  });
+  const ledGlows = keep(new THREE.Points(glowGeo, glowMat));
+  ledGlows.frustumCulled = false;
+  ledGlows.userData.noCull = true;
+  ledGlows.raycast = () => {};
+  root.add(ledGlows);
+
+  const ledSceneCanvas = typeof document !== 'undefined' ? document.getElementById('scene') : null;
+  const ledTmpP = new THREE.Vector3();
+  const ledTmpG = new THREE.Vector3();
+  const ledTmpM = new THREE.Matrix4();
+  const ledTmpCol = new THREE.Color();
+  const isParentVisible = (o) => {
+    let cur = o;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  };
+  function updateLeds(t) {
+    if (ledSceneCanvas && ledSceneCanvas.height > 0) {
+      glowMat.uniforms.uHalfHeight.value = ledSceneCanvas.height * 0.5;
+    }
+    if (tweens.length > 0) root.updateMatrixWorld(false);
+    let matDirty = false;
+    let colDirty = false;
+    let glowPosDirty = false;
+    let glowColDirty = false;
+    let glowSizeDirty = false;
+    for (let i = 0; i < leds.length; i++) {
+      const led = leds[i];
+      const vis = isParentVisible(led.parent);
+      const on = vis && led.isOn(t);
+      const mw = led.parent.matrixWorld;
+      ledTmpP.copy(led.localPos).applyMatrix4(mw);
+      const moved =
+        vis !== led.lastVis ||
+        Math.abs(ledTmpP.x - led.lastX) > 1e-4 ||
+        Math.abs(ledTmpP.y - led.lastY) > 1e-4 ||
+        Math.abs(ledTmpP.z - led.lastZ) > 1e-4;
+      if (moved) {
+        const pScale = mw.getMaxScaleOnAxis();
+        const s = vis ? led.size * pScale : 0;
+        ledTmpM.makeScale(s, s, s);
+        ledTmpM.setPosition(ledTmpP);
+        ledInst.setMatrixAt(i, ledTmpM);
+        matDirty = true;
+
+        ledTmpG.copy(led.localGlowPos).applyMatrix4(mw);
+        glowPosArr[i * 3] = ledTmpG.x;
+        glowPosArr[i * 3 + 1] = ledTmpG.y;
+        glowPosArr[i * 3 + 2] = ledTmpG.z;
+        glowPosDirty = true;
+
+        led.lastX = ledTmpP.x;
+        led.lastY = ledTmpP.y;
+        led.lastZ = ledTmpP.z;
+        led.lastVis = vis;
+        led.parentScale = pScale;
+      }
+      const hex = on ? led.hex : LED_HEX.off;
+      if (on !== led.lastOn || hex !== led.lastHex || moved) {
+        ledTmpCol.setHex(hex);
+        ledInst.setColorAt(i, ledTmpCol);
+        colDirty = true;
+
+        glowSizeArr[i] = on ? led.size * 6 * (led.parentScale || 1) : 0;
+        glowSizeDirty = true;
+
+        glowColArr[i * 3] = ((hex >> 16) & 255) / 255;
+        glowColArr[i * 3 + 1] = ((hex >> 8) & 255) / 255;
+        glowColArr[i * 3 + 2] = (hex & 255) / 255;
+        glowColDirty = true;
+
+        led.lastOn = on;
+        led.lastHex = hex;
+      }
+    }
+    if (matDirty) ledInst.instanceMatrix.needsUpdate = true;
+    if (colDirty && ledInst.instanceColor) ledInst.instanceColor.needsUpdate = true;
+    if (glowPosDirty) glowPosAttr.needsUpdate = true;
+    if (glowColDirty) glowColAttr.needsUpdate = true;
+    if (glowSizeDirty) glowSizeAttr.needsUpdate = true;
+  }
+  updateLeds(0);
+
+  /* ---------------- 3D confetti celebration pool (1 InstancedMesh) ---------------- */
+  const CONFETTI_N = 36;
   const confettiGeo = new THREE.PlaneGeometry(0.06, 0.032);
   const confettiColors = [0x1450d8, 0x19c2b5, 0xff7a00, 0xffcf3f, 0x2ee87a];
+  const confettiMesh = keep(new THREE.InstancedMesh(confettiGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, toneMapped: false }), CONFETTI_N));
+  confettiMesh.visible = false;
+  confettiMesh.frustumCulled = false;
+  confettiMesh.userData.noCull = true;
+  confettiMesh.raycast = () => {};
+  const confettiDummy = new THREE.Object3D();
   const confettiPool = [];
-  for (let i = 0; i < 36; i++) {
-    const m = keep(new THREE.Mesh(confettiGeo, new THREE.MeshBasicMaterial({ color: confettiColors[i % confettiColors.length], side: THREE.DoubleSide, toneMapped: false })));
-    m.visible = false;
-    noRaycast(m);
-    root.add(m);
-    confettiPool.push({ mesh: m, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 });
+  for (let i = 0; i < CONFETTI_N; i++) {
+    confettiMesh.setColorAt(i, ledTmpCol.setHex(confettiColors[i % confettiColors.length]));
+    confettiPool.push({ pos: new THREE.Vector3(), rot: new THREE.Euler(), vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 0 });
   }
+  if (confettiMesh.instanceColor) confettiMesh.instanceColor.needsUpdate = true;
+  root.add(confettiMesh);
+
+  let confettiActive = false;
   function spawnConfetti(origin) {
     if (!origin) return;
-    for (const p of confettiPool) {
-      p.mesh.visible = true;
-      p.mesh.position.copy(origin);
+    confettiActive = true;
+    confettiMesh.visible = true;
+    for (let i = 0; i < CONFETTI_N; i++) {
+      const p = confettiPool[i];
+      p.pos.copy(origin);
+      p.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       const a = Math.random() * Math.PI * 2;
       const spd = 0.6 + Math.random() * 1.4;
       p.vel.set(Math.cos(a) * spd, 1.5 + Math.random() * 1.8, Math.sin(a) * spd);
@@ -2256,25 +2404,57 @@ export function buildWorld(scene) {
   const tmpV = new THREE.Vector3();
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+  function setBrownout(brightness = 1) {
+    const k = THREE.MathUtils.clamp(brightness, 0.12, 1);
+    M.lightPanel.color.setRGB(0.968 * k, 0.984 * k, 1.0 * k);
+    M.lightCool.color.setRGB(0.863 * k, 0.957 * k, 1.0 * k);
+    M.ceiling.emissiveIntensity = 0.55 * k;
+  }
+
   function update(dt, t, camPos) {
     updateTweens(dt);
     wallClock.update();
-    for (const led of leds) led.update(t);
+    updateLeds(t);
     for (const h of hints.values()) h.update(t);
-    for (const s of screens) s.update(t);
+    const camZone = zoneAt(camPos.x, camPos.z);
+    for (const s of screens) {
+      if (!s.zone || s.zone === camZone || camZone === 'hallway') s.update(t);
+    }
     if (stationBench.fanSpinning) cpuFan.rotation.y += dt * 18;
-    for (const p of confettiPool) {
-      if (p.life <= 0) continue;
-      p.life -= dt;
-      if (p.life <= 0) {
-        p.mesh.visible = false;
-        continue;
+    if (confettiActive) {
+      let alive = 0;
+      for (let i = 0; i < CONFETTI_N; i++) {
+        const p = confettiPool[i];
+        if (p.life <= 0) {
+          confettiDummy.scale.setScalar(0);
+          confettiDummy.updateMatrix();
+          confettiMesh.setMatrixAt(i, confettiDummy.matrix);
+          continue;
+        }
+        p.life -= dt;
+        if (p.life <= 0) {
+          confettiDummy.scale.setScalar(0);
+          confettiDummy.updateMatrix();
+          confettiMesh.setMatrixAt(i, confettiDummy.matrix);
+          continue;
+        }
+        alive += 1;
+        p.vel.y -= 4.2 * dt;
+        p.pos.addScaledVector(p.vel, dt);
+        p.rot.x += p.spin.x * dt;
+        p.rot.y += p.spin.y * dt;
+        p.rot.z += p.spin.z * dt;
+        confettiDummy.position.copy(p.pos);
+        confettiDummy.rotation.copy(p.rot);
+        confettiDummy.scale.setScalar(1);
+        confettiDummy.updateMatrix();
+        confettiMesh.setMatrixAt(i, confettiDummy.matrix);
       }
-      p.vel.y -= 4.2 * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.mesh.rotation.x += p.spin.x * dt;
-      p.mesh.rotation.y += p.spin.y * dt;
-      p.mesh.rotation.z += p.spin.z * dt;
+      confettiMesh.instanceMatrix.needsUpdate = true;
+      if (alive === 0) {
+        confettiActive = false;
+        confettiMesh.visible = false;
+      }
     }
     for (const fn of extraUpdaters) fn(dt, t, camPos);
 
@@ -2338,6 +2518,7 @@ export function buildWorld(scene) {
       if (typeof fn === 'function') extraUpdaters.push(fn);
     },
     spawnConfetti,
+    setBrownout,
     setColorBlind(on) {
       colorBlindLeds = !!on;
       for (const led of leds) led.refreshColor();

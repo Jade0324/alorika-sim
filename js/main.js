@@ -15,6 +15,7 @@ import { getLeaderboard } from './api.js';
 import { VoiceDirector } from './voice.js';
 import { Achievements } from './achievements.js';
 import { Settings } from './settings.js';
+import { InputExtras } from './touch.js';
 import { TrainingCenter } from './training.js';
 
 const NAME_KEY = 'alorika_sim_player';
@@ -50,6 +51,7 @@ class PlayerController {
     this.eyeHeight = 1.65;
     this.enabled = false;
     this.keys = new Set();
+    this.moveAxis = { x: 0, z: 0, sprint: false };
     this.bobPhase = 0;
     this.bob = 0;
     this.stepAccum = 0;
@@ -131,8 +133,10 @@ class PlayerController {
       if (k.has('KeyD') || k.has('ArrowRight')) ix += 1;
       if (k.has('KeyQ')) this.yaw += dt * 1.9;
       if (k.has('KeyE')) this.yaw -= dt * 1.9;
+      ix += this.moveAxis.x;
+      iz += this.moveAxis.z;
     }
-    const len = Math.hypot(ix, iz) || 1;
+    const len = Math.max(1, Math.hypot(ix, iz));
     ix /= len;
     iz /= len;
     if (this.coffeeLeft > 0) {
@@ -144,7 +148,8 @@ class PlayerController {
       this.jitterTime += dt;
     }
     const boost = this.coffeeLeft > 0 ? 1.35 : 1;
-    const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 5.2 : 3.2) * boost;
+    const sprinting = k.has('ShiftLeft') || k.has('ShiftRight') || this.moveAxis.sprint;
+    const speed = (sprinting ? 5.2 : 3.2) * boost;
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     // forward = (-sin, -cos), right = (cos, -sin)
@@ -263,6 +268,7 @@ ctx.phone = new PhoneUI(ctx);
 ctx.voice = new VoiceDirector(ctx);
 ctx.achievements = new Achievements(ctx);
 ctx.settings = new Settings(ctx);
+ctx.inputExtras = new InputExtras(ctx);
 ctx.training = new TrainingCenter(ctx);
 
 ctx.toggleMute = () => {
@@ -532,6 +538,7 @@ function frame() {
     ctx.player.pitch = -0.08 + Math.sin(t * 0.09) * 0.04;
     ctx.player.getQuaternion(camera.quaternion);
   } else {
+    ctx.inputExtras.update(dt);
     if (!ctx.state.modalOpen) ctx.player.update(dt);
     ctx.workbench.update(dt);
     if (!ctx.workbench.controllingCamera) ctx.player.applyToCamera(camera);

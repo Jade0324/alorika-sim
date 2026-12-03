@@ -289,9 +289,13 @@
         <h2>&#127942; Leaderboard</h2>
         <span id="lb-source" class="lb-source"></span>
       </div>
-      <p class="card-sub">Best score on each ticket, summed. Ties broken by total time.</p>
+      <div class="lb-tabs" role="tablist">
+        <button id="lb-tab-tickets" class="lb-tab active" type="button" role="tab" aria-selected="true">OJT Tickets</button>
+        <button id="lb-tab-labs" class="lb-tab" type="button" role="tab" aria-selected="false">Training Labs</button>
+      </div>
+      <p id="lb-desc" class="card-sub">Best score on each ticket, summed. Ties broken by total time.</p>
       <table class="lb-table">
-        <thead><tr><th>#</th><th>OJT</th><th>Tickets</th><th>Time</th><th>Score</th></tr></thead>
+        <thead id="lb-head"><tr><th>#</th><th>OJT</th><th>Tickets</th><th>Time</th><th>Score</th></tr></thead>
         <tbody id="lb-body"></tbody>
       </table>
       <button id="lb-close" class="btn primary">Close</button>
@@ -432,7 +436,8 @@
           <h4>The job</h4>
           <ul>
             <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves.</li>
-            <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points.</li>
+            <li><b>Training Center:</b> click <b>Alorika TV</b> (IT Hub) to watch tutorials; in the Equipment Room, try the <b>RJ45 Crimping Station</b> (<kbd>Space</kbd> = strip/trim/hold) and the <b>PC Parts Lab</b> (<kbd>R</kbd> = rotate CPU, <kbd>X</kbd> = exploded view).</li>
+            <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points — handmade Cat6 cables from the Crimping Station even work in Ticket #102!</li>
             <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Marco in Chat if you need a hint).</li>
             <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost (just don&rsquo;t overdo it!).</li>
             <li>Every mistake costs 125 points. Chain clean steps for a <b>Streak Bonus</b> and claim the hallway <b>OJT of the Month</b> poster!</li>
@@ -505,5 +510,10 @@
   </div>
 
   <script type="module" src="js/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>

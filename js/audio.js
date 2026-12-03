@@ -383,4 +383,11 @@ export class AudioEngine {
     this.tone({ type: 'sine', freq: 260, freqEnd: 480, start: 0.08, dur: 0.1, gain: 0.11 });
     this.tone({ type: 'sine', freq: 320, freqEnd: 590, start: 0.22, dur: 0.11, gain: 0.1 });
   }
+
+  brownout() {
+    // electrical sag hum + UPS switching onto battery beeps
+    this.tone({ type: 'sawtooth', freq: 120, freqEnd: 48, dur: 0.65, gain: 0.12, filter: { freq: 340 } });
+    this.tone({ type: 'square', freq: 1480, start: 0.55, dur: 0.12, gain: 0.09, filter: { freq: 2800 } });
+    this.tone({ type: 'square', freq: 1480, start: 1.15, dur: 0.12, gain: 0.09, filter: { freq: 2800 } });
+  }
 }

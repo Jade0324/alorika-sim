@@ -87,6 +87,7 @@ Each ticket is scored out of **1250 base points** (up to **1688** with diagnosti
 ```text
 alorika-sim/
 ├── index.html            HUD, phone and modal markup + Three.js import map
+├── sw.js                 offline-ready Service Worker (caches Three.js CDN, textures & voices)
 ├── schema.sql            players + ticket_logs tables (and a leaderboard view)
 ├── ASSETS.md             texture asset pipeline / how to add textures
 ├── assets/textures/      optional JPEG textures (procedural fallbacks exist)
@@ -101,6 +102,7 @@ alorika-sim/
 │   ├── tickets.js        ticket state machine, Sir Marco's dialogue, mistakes, scoring
 │   ├── phoneUI.js        phone apps + HUD + compass + summary/leaderboard cards
 │   ├── settings.js       persistent settings, volume channels, color-blind & quality toggles
+│   ├── touch.js          mobile virtual thumbstick, Gamepad API, haptics & Wake Lock
 │   ├── audio.js          Web Audio sound effects + zone footsteps + ambience
 │   ├── api.js            fetch calls to the PHP API + localStorage fallback
 │   ├── voice.js          NPC voice lines: spatial audio, captions, talking mouths
@@ -126,7 +128,7 @@ alorika-sim/
 
 ## Performance
 
-There is one hemisphere light and one directional light, with no shadow maps. Static geometry is merged by material when the level loads, so the whole office draws in about **90 draw calls and 14k triangles**. That runs smoothly on integrated graphics.
+Static geometry is merged by material at load, all office LEDs & glows render in **2 batched draw calls** (`InstancedMesh` + `Points`), celebration confetti uses 1 `InstancedMesh`, off-room monitor canvases are zone-culled, and `interactions.js` uses two-phase targeted raycasting. A lightweight Service Worker (`sw.js`) caches pinned Three.js modules, textures, and voices for fast repeat loads and offline classroom demos.
 
 ---
 

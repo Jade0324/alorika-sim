@@ -6,7 +6,7 @@
  */
 import { ZONES } from './rooms.js';
 import { ITEMS } from './tickets.js';
-import { getLeaderboard, PAR_TIMES } from './api.js';
+import { getLeaderboard, saveLabRecord, getLabLeaderboard, PAR_TIMES } from './api.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -424,6 +424,8 @@ export class Hud {
       if (cb) cb();
     });
     $('#lb-close').addEventListener('click', () => this.closeModal('#leaderboard-modal'));
+    $('#lb-tab-tickets')?.addEventListener('click', () => this.showLeaderboard('tickets'));
+    $('#lb-tab-labs')?.addEventListener('click', () => this.showLeaderboard('labs'));
     $('#help-close').addEventListener('click', () => this.closeModal('#help-modal'));
     $('#whiteboard-close').addEventListener('click', () => this.closeModal('#whiteboard-modal'));
     $('#tester-close').addEventListener('click', () => this.closeCableTester());
@@ -460,6 +462,32 @@ export class Hud {
     $('#btn-help').addEventListener('click', () => this.toggleHelp());
     $('#btn-mute').addEventListener('click', () => this.ctx.toggleMute());
     this.initCompass();
+
+    // Record Training Center lab best times automatically from Claude's training:* events
+    ctx.bus.on('training:cable', ({ pass, grade, type, seconds, mistakes } = {}) => {
+      if (!pass || !seconds) return;
+      const isCross = type === 'crossover';
+      saveLabRecord({
+        playerName: ctx.state.playerName || 'OJT',
+        lab: isCross ? 'crimp-crossover' : 'crimp-straight',
+        label: isCross ? 'RJ45 Crossover' : 'RJ45 Straight-Through',
+        seconds,
+        grade: grade || 'A',
+        mistakes: mistakes || 0
+      });
+    });
+    ctx.bus.on('training:pc', ({ phase, grade, seconds, mistakes } = {}) => {
+      const names = { build: 'PC Lab Rebuild', teardown: 'PC Lab Teardown', fault: 'PC Fault Hunt' };
+      if (!names[phase] || !seconds) return;
+      saveLabRecord({
+        playerName: ctx.state.playerName || 'OJT',
+        lab: `pc-${phase}`,
+        label: names[phase],
+        seconds,
+        grade: grade || 'A',
+        mistakes: mistakes || 0
+      });
+    });
   }
 
   initCompass() {
@@ -984,12 +1012,22 @@ export class Hud {
           coffee: '☕ Caffeine Overflow',
           social: '🗣️ Office Socialite',
           manual: '📋 Read the Manual',
-          explorer: '🧭 Explorer'
+          explorer: '🧭 Explorer',
+          tv: '📺 Couch Potato',
+          cable: '🔌 Cable Guy',
+          crossover: '🔀 Crossover Artist',
+          spool: '🧵 Spool Master',
+          split: '🕵️ Trust the Tester',
+          teardown: '🪛 Screwdriver Certified',
+          post: '🖥️ It POSTs!',
+          paste: '🧴 Thermal Paste Artist',
+          shield: '🛡️ The I/O Shield Club',
+          detective: '🕵️ Fault Finder'
         };
         const chips = [...unlocked]
           .map((id) => `<span class="final-ach-chip">${escapeHtml(labels[id] || `🏅 ${id}`)}</span>`)
           .join('');
-        achBox.innerHTML = `<div class="final-ach-head">Achievements Unlocked (${unlocked.size}) · Press J anytime</div><div class="final-ach-list">${chips}</div>`;
+        achBox.innerHTML = `<div class="final-ach-head">Achievements Unlocked (${unlocked.size}/20) · Press J anytime</div><div class="final-ach-list">${chips}</div>`;
         achBox.classList.remove('hidden');
       } else {
         achBox.classList.add('hidden');
@@ -1008,17 +1046,44 @@ export class Hud {
     $('#final-rank').textContent = stats.rank ? `#${stats.rank}` : stats.source === 'pending' ? 'Saving…' : stats.source === 'mysql' ? '—' : 'Offline';
   }
 
-  async showLeaderboard() {
+  async showLeaderboard(tab = 'tickets') {
     this.openModal('#leaderboard-modal');
     const body = $('#lb-body');
+    const head = $('#lb-head');
+    const desc = $('#lb-desc');
     const src = $('#lb-source');
+    const isLabs = tab === 'labs';
+    $('#lb-tab-tickets')?.classList.toggle('active', !isLabs);
+    $('#lb-tab-labs')?.classList.toggle('active', isLabs);
+    $('#lb-tab-tickets')?.setAttribute('aria-selected', String(!isLabs));
+    $('#lb-tab-labs')?.setAttribute('aria-selected', String(isLabs));
+    const me = (this.ctx.state.playerName || '').toLowerCase();
+
+    if (isLabs) {
+      if (desc) desc.textContent = 'Fastest verified times on the RJ45 Crimping Station & PC Parts Lab.';
+      if (head) head.innerHTML = '<tr><th>#</th><th>OJT</th><th>Lab</th><th>Time</th><th>Grade</th></tr>';
+      src.className = 'lb-source local';
+      src.textContent = '● Local · Training Center';
+      const rows = getLabLeaderboard(15);
+      body.innerHTML = rows.length
+        ? rows
+            .map((e, i) => {
+              const medal = ['🥇', '🥈', '🥉'][i] || i + 1;
+              return `<tr class="${(e.name || '').toLowerCase() === me ? 'me' : ''}"><td>${medal}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.label)}</td><td>${formatTime(e.seconds)}</td><td><span class="lb-grade" data-grade="${escapeHtml(e.grade)}">${escapeHtml(e.grade)}</span></td></tr>`;
+            })
+            .join('')
+        : '<tr><td colspan="5" class="lb-empty">No lab runs yet — try the RJ45 Crimping Station or PC Parts Lab in the Equipment Room!</td></tr>';
+      return;
+    }
+
+    if (desc) desc.textContent = 'Best score on each ticket, summed. Ties broken by total time.';
+    if (head) head.innerHTML = '<tr><th>#</th><th>OJT</th><th>Tickets</th><th>Time</th><th>Score</th></tr>';
     body.innerHTML = '<tr><td colspan="5" class="lb-loading"><span class="spinner"></span> Loading…</td></tr>';
     src.className = 'lb-source';
     src.textContent = 'Connecting…';
     const { source, entries } = await getLeaderboard(10);
     src.className = `lb-source ${source}`;
     src.textContent = source === 'mysql' ? '● Live · MySQL' : '● Offline · this browser';
-    const me = (this.ctx.state.playerName || '').toLowerCase();
     body.innerHTML = entries.length
       ? entries
           .map((e, i) => {

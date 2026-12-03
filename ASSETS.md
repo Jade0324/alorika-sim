@@ -47,7 +47,7 @@ All wall posters in `js/rooms.js` use `w = 0.75, h = 1.0` (exact `3:4` aspect ra
 
 ## Batch 2–4 Asset Inventory (`assets/textures/`)
 
-Total disk footprint across **all 19 optimized JPEG textures** (Batches 1–4): **~2.27 MB** (zero 404s, every file verified valid JPEG under budget).
+Total disk footprint across **all 19 optimized JPEG textures** (Batches 1–4): **~2.18 MB** (zero 404s, every file verified valid JPEG under budget, cached offline via `sw.js`).
 
 ### New Surfaces, Signage, Windows & Posters (Batches 2–4)
 

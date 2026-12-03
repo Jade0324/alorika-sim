@@ -8,6 +8,7 @@
 const SAVE_URL = 'api/save_ticket.php';
 const LEADERBOARD_URL = 'api/get_leaderboard.php';
 const LOCAL_KEY = 'alorika_sim_ticket_logs';
+const LAB_KEY = 'alorika_sim_lab_records';
 const TIMEOUT_MS = 8000;
 
 /** Scoring rules — mirrored exactly in api/db.php (server is authoritative). */
@@ -137,5 +138,51 @@ export async function getLeaderboard(limit = 10) {
     return { source: 'mysql', entries: data.entries || [] };
   } catch (err) {
     return { source: 'local', entries: localLeaderboard(limit), reason: err.message };
+  }
+}
+
+/* ---------------- Training Lab speedrun records (local) ---------------- */
+
+const GRADE_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4, F: 5 };
+
+export function saveLabRecord({ playerName, lab, label, seconds, grade = 'A', mistakes = 0 }) {
+  if (!playerName || !lab || !Number.isFinite(seconds) || seconds <= 0) return;
+  try {
+    const list = JSON.parse(localStorage.getItem(LAB_KEY) || '[]');
+    const records = Array.isArray(list) ? list : [];
+    const key = `${playerName.toLowerCase()}|${lab}`;
+    const idx = records.findIndex((r) => `${(r.name || '').toLowerCase()}|${r.lab}` === key);
+    const entry = {
+      name: playerName,
+      lab,
+      label: label || lab,
+      seconds: Math.max(1, Math.round(seconds)),
+      grade: grade || 'A',
+      mistakes: Math.max(0, Math.round(mistakes || 0)),
+      updated_at: new Date().toISOString()
+    };
+    if (idx === -1) {
+      records.push(entry);
+    } else {
+      const prev = records[idx];
+      const betterGrade = (GRADE_RANK[entry.grade] ?? 9) < (GRADE_RANK[prev.grade] ?? 9);
+      const sameGradeFaster = (GRADE_RANK[entry.grade] ?? 9) === (GRADE_RANK[prev.grade] ?? 9) && entry.seconds < prev.seconds;
+      if (betterGrade || sameGradeFaster) records[idx] = entry;
+    }
+    localStorage.setItem(LAB_KEY, JSON.stringify(records.slice(-200)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getLabLeaderboard(limit = 15) {
+  try {
+    const list = JSON.parse(localStorage.getItem(LAB_KEY) || '[]');
+    if (!Array.isArray(list)) return [];
+    return list
+      .sort((a, b) => (GRADE_RANK[a.grade] ?? 9) - (GRADE_RANK[b.grade] ?? 9) || a.seconds - b.seconds || a.mistakes - b.mistakes)
+      .slice(0, limit);
+  } catch {
+    return [];
   }
 }

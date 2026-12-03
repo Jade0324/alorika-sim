@@ -258,6 +258,7 @@ export class TicketManager {
     this.shiftStreak = 0;
     this.combo = 0;
     this.coffeeCount = 0;
+    this.chaos = { active: null, nextAt: 0, waveElapsed: 0, brownoutLeft: 0 };
     this.customDescribers = [];
     this.activeIds = DEFS.map((d) => d.id);
     this.tickets = new Map();
@@ -277,6 +278,14 @@ export class TicketManager {
     bus.on('zone:changed', (zone) => {
       this.zone = zone;
       this.refresh();
+    });
+    // Cross-lane payoff: crimping a passing straight-through Cat6 during Ticket #102 equips it directly!
+    bus.on('training:cable', ({ pass, type } = {}) => {
+      if (!pass || type === 'crossover') return;
+      const t = this.get('102');
+      if (t && this.stepKey(t) === 'swap' && !t.flags.cat6) {
+        this.equipHandmadeCat6(t);
+      }
     });
   }
 
@@ -521,6 +530,8 @@ export class TicketManager {
     this.summaryPending = false;
     this.proHintUntil = 0;
     this.combo = 0;
+    this.chaos = { active: null, nextAt: 22 + Math.random() * 14, waveElapsed: 0, brownoutLeft: 0 };
+    if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
     this.ctx.hud.setCombo(0);
     this.ctx.workbench.forceExit();
     this.ctx.world.resetAll();
@@ -595,6 +606,8 @@ export class TicketManager {
     this.cooldowns.set(key, now);
     t.mistakes += 1;
     this.combo = 0;
+    this.chaos = { active: null, nextAt: 22 + Math.random() * 14, waveElapsed: 0, brownoutLeft: 0 };
+    if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
     this.ctx.hud.setCombo(0);
     this.ctx.audio.buzz();
     this.ctx.hud.flashMistake();
@@ -624,6 +637,7 @@ export class TicketManager {
       this.toast(`SLA breached on #${t.def.id} — finish the repair to close the ticket!`, 'error');
     }
     this.ctx.hud.setTimer(t.elapsed, slaLeft);
+    if (this.isShift) this.updateChaos(dt);
 
     // Live distance readout to active target
     const wp = this.waypointFor(t);
@@ -639,6 +653,42 @@ export class TicketManager {
       t.remindedStep = t.step;
       const step = this.stepOf(t);
       this.say(`Need a hand? ${step.hint}`);
+    }
+  }
+
+  /* ---------------- Live Shift chaos events ---------------- */
+
+  updateChaos(dt) {
+    const ch = this.chaos;
+    ch.waveElapsed += dt;
+    if (ch.brownoutLeft > 0) {
+      ch.brownoutLeft = Math.max(0, ch.brownoutLeft - dt);
+      if (ch.brownoutLeft === 0) {
+        if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
+        this.ctx.audio.beep();
+        this.toast('⚡ Utility power restored — UPS back online ✔', 'success');
+      } else if (this.ctx.world.setBrownout) {
+        const flick = ch.brownoutLeft > 3.5 ? 0.25 + 0.55 * (Math.sin(ch.waveElapsed * 38) > 0 ? 1 : 0) : 0.42 + 0.14 * Math.sin(ch.waveElapsed * 14);
+        this.ctx.world.setBrownout(flick);
+      }
+    }
+    if (ch.active && ch.active.type === 'printer' && performance.now() > ch.active.expiresAt) {
+      ch.active = null;
+      this.toast('Facilities cleared the hallway printer jam.', 'info');
+    }
+    if (ch.nextAt > 0 && ch.waveElapsed >= ch.nextAt && !this.ctx.workbench.active) {
+      ch.nextAt = 0; // at most one chaos event per shift wave
+      if (this.shiftWave % 2 === 1) {
+        ch.active = { type: 'printer', expiresAt: performance.now() + 28000 };
+        if (this.ctx.audio.printerJam) this.ctx.audio.printerJam();
+        this.callout('🖨️ SHIFT EVENT: Hallway Printer Jam (+75)', 'err');
+        this.toast('Floor 3 Shared Printer jammed (Hallway SE)! Clear it within 28s for +75 Shift Bonus!', 'error');
+      } else {
+        ch.brownoutLeft = 5.5;
+        if (this.ctx.audio.brownout) this.ctx.audio.brownout();
+        this.callout('⚡ FLOOR 3 BROWNOUT — UPS ON BATTERY', 'err');
+        this.toast('Power sag on Floor 3! Backup UPS holding steady — keep closing tickets!', 'info');
+      }
     }
   }
 
@@ -905,6 +955,18 @@ export class TicketManager {
         }
         return;
       case 'deco:printer':
+        if (this.chaos.active && this.chaos.active.type === 'printer') {
+          this.chaos.active = null;
+          this.shiftTotalScore += 75;
+          const tr = this.tracked;
+          if (tr && tr.status !== 'resolved') tr.diagBonus = Math.min(100, tr.diagBonus + 75);
+          this.ctx.audio.chime();
+          if (this.ctx.world.spawnConfetti) this.ctx.world.spawnConfetti({ x: 9.4, y: 1.1, z: 1.48 });
+          this.callout('🖨️ Paper Jam Cleared! +75 Bonus', 'ok');
+          this.toast('Hallway printer cleared — Floor 3 cheers! (+75 Shift Bonus)', 'success');
+          this.say('Quick save on the Floor 3 printer! That saved us an escalation. 🖨️👏');
+          return;
+        }
         if (this.ctx.audio.printerJam) this.ctx.audio.printerJam();
         this.callout('⚠ PC LOAD LETTER', 'err');
         this.toast('Floor 3 printer jammed — good thing nobody filed a ticket for it yet!', 'info');
@@ -934,6 +996,14 @@ export class TicketManager {
       case 'store:cat6': this.takeCat6(); return;
       case 'store:ram': this.takeRam(); return;
       case 'store:bin': this.useBin(); return;
+      case 'crimp:crate': {
+        const t102 = this.get('102');
+        const made = this.ctx.training?.crimper?.stats?.made || 0;
+        if (t102 && this.stepKey(t102) === 'swap' && !t102.flags.cat6 && made > 0) {
+          this.equipHandmadeCat6(t102);
+        }
+        return;
+      }
       default: break;
     }
     if (action.startsWith('A:')) this.handle101(action);
@@ -1016,12 +1086,31 @@ export class TicketManager {
     this.checkSwap101(t);
   }
 
+  equipHandmadeCat6(t) {
+    this.ensureTracked('102');
+    this.ctx.audio.pickup();
+    if (!this.ctx.world.storage.cat6Taken) this.ctx.world.storage.takeCat6();
+    this.addItem('cat6');
+    t.flags.cat6 = true;
+    t.flags.usedHandmade = true;
+    t.diagBonus = Math.min(100, t.diagBonus + 50);
+    this.callout('🔌 Handmade Cat6! (+50 Craft Bonus)', 'ok');
+    this.toast('Equipped your handmade Cat6 cable from the RJ45 Lab! (+50 bonus)', 'success');
+    this.say('Using a Cat6 cable you crimped yourself at the **RJ45 Station**?! Now **that’s** real IT craftsmanship! 🔌💪');
+    this.checkSwap102(t);
+  }
+
   takeCat6() {
     const t = this.get('102');
     const { storage } = this.ctx.world;
     if (storage.cat6Taken) return;
     if (!t || this.stepKey(t) !== 'swap') {
       this.toast('Spare Cat6 cables — only take one when a ticket needs it.', 'info');
+      return;
+    }
+    const made = this.ctx.training?.crimper?.stats?.made || 0;
+    if (made > 0) {
+      this.equipHandmadeCat6(t);
       return;
     }
     this.ensureTracked('102');
@@ -1901,7 +1990,15 @@ export class TicketManager {
       case 'C:nic': return { title: 'Ken’s PC RJ45 port', sub: s5 === 'checkLayer1' ? 'Blinking green — click to confirm Layer 1' : 'Link UP · 1 Gbps ✔' };
       case 'C:cable': return { title: 'Blue Cat6 LAN cable', sub: 'Healthy connection — do not unplug!', tone: 'warn' };
       case 'store:spare': return { title: 'Spare 24" Monitor', sub: this.ctx.world.storage.spareTaken ? 'Taken' : 'Click to pick up' };
-      case 'store:cat6': return { title: 'Cat6 LAN Cable (blue)', sub: this.ctx.world.storage.cat6Taken ? 'Taken' : 'Click to pick up' };
+      case 'store:cat6': {
+        const made = this.ctx.training?.crimper?.stats?.made || 0;
+        const sub = this.ctx.world.storage.cat6Taken
+          ? 'Taken'
+          : made > 0
+            ? `Click to use your handmade Cat6 from RJ45 Lab (+50 bonus!)`
+            : 'Click to pick up';
+        return { title: made > 0 ? 'Cat6 LAN Cable (Handmade ready!)' : 'Cat6 LAN Cable (blue)', sub };
+      }
       case 'store:ram': return { title: 'Spare 8GB DDR4 RAM', sub: this.ctx.world.storage.ramTaken ? 'Taken' : 'Click to pick up' };
       case 'store:bin': return { title: 'RMA / E-Waste bin', sub: this.hasItem('faultyMonitor') || this.hasItem('damagedCable') || this.hasItem('faultyRam') ? 'Click to dispose defective parts' : 'Defective parts go here' };
       case 'npc:marco': return { title: 'Sir Marco', sub: 'Senior Tech · Click for guidance' };
@@ -1911,7 +2008,10 @@ export class TicketManager {
       case 'ojt:desk': return { title: 'Your OJT desk', sub: 'Click to open the Tickets app' };
       case 'deco:coffee': return { title: 'Kapeng Barako Espresso', sub: 'Click for +35% Sprint Boost (30s)' };
       case 'deco:water': return { title: 'Cold Water Dispenser', sub: this.ctx.player.jitterLeft > 0 ? 'Click to hydrate & calm caffeine jitters!' : 'Click for a refreshing sip of water' };
-      case 'deco:printer': return { title: 'Floor 3 Shared Printer', sub: 'Status LED blinking amber · Click to inspect', tone: 'warn' };
+      case 'deco:printer':
+        return this.chaos.active && this.chaos.active.type === 'printer'
+          ? { title: 'Floor 3 Shared Printer (JAMMED!)', sub: 'Click to clear paper jam (+75 Shift Bonus!)', tone: 'warn' }
+          : { title: 'Floor 3 Shared Printer', sub: 'Status LED blinking amber · Click to inspect', tone: 'warn' };
       case 'deco:whiteboard': return { title: 'OJT Golden Rules Whiteboard', sub: 'Click to read full cheat sheet' };
       default: return { title: entry.label, sub: 'Click to interact' };
     }
