@@ -258,6 +258,7 @@ export class TicketManager {
     this.shiftStreak = 0;
     this.combo = 0;
     this.coffeeCount = 0;
+    this.corkIndex = 0;
     this.chaos = { active: null, nextAt: 0, waveElapsed: 0, brownoutLeft: 0 };
     this.customDescribers = [];
     this.activeIds = DEFS.map((d) => d.id);
@@ -532,6 +533,7 @@ export class TicketManager {
     this.combo = 0;
     this.chaos = { active: null, nextAt: 22 + Math.random() * 14, waveElapsed: 0, brownoutLeft: 0 };
     if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
+    if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
     this.ctx.hud.setCombo(0);
     this.ctx.workbench.forceExit();
     this.ctx.world.resetAll();
@@ -587,6 +589,7 @@ export class TicketManager {
       if (this.ctx.audio.comboChime) this.ctx.audio.comboChime(this.combo);
     }
     if (calloutText) this.callout(calloutText, 'ok');
+    else if (this.combo === 5) this.callout('⚡ UNSTOPPABLE 5x STREAK!', 'ok');
     else if (this.combo >= 3) this.callout(`🔥 ${this.combo}x Clean Streak!`, 'ok');
     if (t.step >= t.def.steps.length) {
       this.resolve(t);
@@ -608,6 +611,7 @@ export class TicketManager {
     this.combo = 0;
     this.chaos = { active: null, nextAt: 22 + Math.random() * 14, waveElapsed: 0, brownoutLeft: 0 };
     if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
+    if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
     this.ctx.hud.setCombo(0);
     this.ctx.audio.buzz();
     this.ctx.hud.flashMistake();
@@ -627,6 +631,7 @@ export class TicketManager {
     if (!t || t.status === 'resolved') {
       this.ctx.hud.setTimer(t ? t.elapsed : 0, null);
       this.ctx.hud.setDistance(null);
+      if (this.ctx.hud.setMood) this.ctx.hud.setMood(null);
       return;
     }
     t.elapsed += dt;
@@ -637,6 +642,17 @@ export class TicketManager {
       this.toast(`SLA breached on #${t.def.id} — finish the repair to close the ticket!`, 'error');
     }
     this.ctx.hud.setTimer(t.elapsed, slaLeft);
+    // Live customer satisfaction / urgency meter
+    const par = PAR_TIMES[t.def.id] || 180;
+    const ratio = t.elapsed / par;
+    if (this.ctx.hud.setMood) {
+      this.ctx.hud.setMood(ratio < 0.6 ? 'calm' : ratio < 0.9 ? 'waiting' : 'urgent');
+    }
+    if (t.def.npc && ratio >= 0.78 && !t.flags.nudged && !this.ctx.workbench.active) {
+      t.flags.nudged = true;
+      const firstName = t.def.employee.split(' ')[0];
+      this.toast(`${firstName}: Hey IT, calls are queueing up — how’s Ticket #${t.def.id} looking?`, 'info');
+    }
     if (this.isShift) this.updateChaos(dt);
 
     // Live distance readout to active target
@@ -672,22 +688,31 @@ export class TicketManager {
         this.ctx.world.setBrownout(flick);
       }
     }
-    if (ch.active && ch.active.type === 'printer' && performance.now() > ch.active.expiresAt) {
+    if (ch.active && performance.now() > ch.active.expiresAt) {
+      const kind = ch.active.type;
       ch.active = null;
-      this.toast('Facilities cleared the hallway printer jam.', 'info');
+      if (kind === 'crac' && this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
+      this.toast(kind === 'crac' ? 'Backup blower cooled the Equipment Room CRAC back to 18°C.' : 'Facilities cleared the hallway printer jam.', 'info');
     }
     if (ch.nextAt > 0 && ch.waveElapsed >= ch.nextAt && !this.ctx.workbench.active) {
       ch.nextAt = 0; // at most one chaos event per shift wave
-      if (this.shiftWave % 2 === 1) {
+      const mod = this.shiftWave % 3;
+      if (mod === 1) {
         ch.active = { type: 'printer', expiresAt: performance.now() + 28000 };
         if (this.ctx.audio.printerJam) this.ctx.audio.printerJam();
         this.callout('🖨️ SHIFT EVENT: Hallway Printer Jam (+75)', 'err');
         this.toast('Floor 3 Shared Printer jammed (Hallway SE)! Clear it within 28s for +75 Shift Bonus!', 'error');
-      } else {
+      } else if (mod === 2) {
         ch.brownoutLeft = 5.5;
         if (this.ctx.audio.brownout) this.ctx.audio.brownout();
         this.callout('⚡ FLOOR 3 BROWNOUT — UPS ON BATTERY', 'err');
         this.toast('Power sag on Floor 3! Backup UPS holding steady — keep closing tickets!', 'info');
+      } else {
+        ch.active = { type: 'crac', expiresAt: performance.now() + 30000 };
+        if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(true);
+        if (this.ctx.audio.buzz) this.ctx.audio.buzz();
+        this.callout('🌡️ CRAC OVERHEAT 34°C! (+75)', 'err');
+        this.toast('Equipment Room CRAC spiked to 34°C! Reset the cooling unit within 30s for +75 Shift Bonus!', 'error');
       }
     }
   }
@@ -986,6 +1011,42 @@ export class TicketManager {
       case 'deco:whiteboard':
         this.ctx.audio.tap();
         this.ctx.hud.openModal('#whiteboard-modal');
+        return;
+      case 'deco:crac':
+        if (this.chaos.active && this.chaos.active.type === 'crac') {
+          this.chaos.active = null;
+          if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
+          this.shiftTotalScore += 75;
+          const tr = this.tracked;
+          if (tr && tr.status !== 'resolved') tr.diagBonus = Math.min(100, tr.diagBonus + 75);
+          if (this.ctx.audio.coolWhoosh) this.ctx.audio.coolWhoosh();
+          this.ctx.audio.chime();
+          if (this.ctx.world.spawnConfetti) this.ctx.world.spawnConfetti({ x: 11.0, y: 1.4, z: -9.2 });
+          this.callout('❄️ CRAC Reset · 18°C! +75 Bonus', 'ok');
+          this.toast('Equipment Room cooling restored to 18°C! (+75 Shift Bonus)', 'success');
+          this.say('Nice save on the CRAC unit — the racks stay frosty at 18°C! ❄️👏');
+          return;
+        }
+        if (this.ctx.audio.coolWhoosh) this.ctx.audio.coolWhoosh();
+        this.toast('CRAC Cooling Unit: 18°C · Humidity 45% — Equipment Room nominal ❄️', 'info');
+        return;
+      case 'deco:corkboard': {
+        this.ctx.audio.tap();
+        const memos = [
+          '📌 Memo: Rumor has it 7 yellow rubber ducks are hiding around Floor 3…',
+          '📌 Memo: Click Alorika TV in the IT Hub to play Tech Trivia in Theater Mode!',
+          '📌 Memo: Cat6 cables you crimp at the RJ45 Station earn a +50 Craft Bonus in Ticket #102!',
+          '📌 Memo: Too much Kapeng Barako? Sip cold water next to the coffee bar to calm your hands!',
+          '📌 Memo: Press the backquote key (`) anytime for the live FPS & draw-call monitor.',
+          '📌 Memo: Press J to check all 22 Floor 3 achievements!'
+        ];
+        this.toast(memos[this.corkIndex % memos.length], 'info', 4200);
+        this.corkIndex += 1;
+        return;
+      }
+      case 'deco:sofa':
+        this.ctx.audio.tap();
+        this.toast('No power naps on Day 1, OJT! Grab a Kapeng Barako at the Fuel Station instead ☕', 'info');
         return;
       case 'A:inspect': this.enterStation('A'); return;
       case 'B:inspect': this.enterStation('B'); return;
@@ -1680,6 +1741,7 @@ export class TicketManager {
     }
 
     if (t.def.npc) this.ctx.world.setNpcResolved(t.def.npc, true);
+    if (score.express > 0 && t.mistakes === 0) this.callout('💙 5-Star CSAT!', 'ok');
     const confettiOrigin = this.ctx.world.poi[t.def.station];
     if (confettiOrigin && this.ctx.world.spawnConfetti) this.ctx.world.spawnConfetti(confettiOrigin);
     this.ctx.audio.chime();
@@ -2013,6 +2075,12 @@ export class TicketManager {
           ? { title: 'Floor 3 Shared Printer (JAMMED!)', sub: 'Click to clear paper jam (+75 Shift Bonus!)', tone: 'warn' }
           : { title: 'Floor 3 Shared Printer', sub: 'Status LED blinking amber · Click to inspect', tone: 'warn' };
       case 'deco:whiteboard': return { title: 'OJT Golden Rules Whiteboard', sub: 'Click to read full cheat sheet' };
+      case 'deco:crac':
+        return this.chaos.active && this.chaos.active.type === 'crac'
+          ? { title: 'CRAC Cooling Unit (34°C OVERHEAT!)', sub: 'Click to reset compressor (+75 Shift Bonus!)', tone: 'warn' }
+          : { title: 'CRAC Cooling Unit (18°C)', sub: 'Equipment Room precision A/C · Click to check' };
+      case 'deco:corkboard': return { title: 'Floor 3 Shift Notice Board', sub: 'Click to read pinned IT memos & secrets' };
+      case 'deco:sofa': return { title: 'IT Hub Lounge Sofa', sub: 'Looks comfy… click to test your willpower' };
       default: return { title: entry.label, sub: 'Click to interact' };
     }
   }

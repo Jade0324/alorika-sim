@@ -53,6 +53,13 @@ export class PhoneUI {
     this.queue = [];
     this.typingBusy = false;
     this.notifTimer = null;
+    this.ducks = { found: 0, total: 7 };
+    try {
+      const savedDucks = JSON.parse(localStorage.getItem('alorika_sim_ducks') || '[]');
+      if (Array.isArray(savedDucks)) this.ducks.found = savedDucks.length;
+    } catch {
+      // ignore
+    }
 
     this.toggleBtn.addEventListener('click', () => this.toggle());
     $('#phone-home').addEventListener('click', () => this.goHome());
@@ -77,6 +84,10 @@ export class PhoneUI {
     bus.on('inventory:changed', () => this.renderInventory());
     bus.on('ticket:updated', () => this.renderTickets());
     bus.on('ticket:tracked', () => this.renderTickets());
+    bus.on('training:duck', ({ found, total } = {}) => {
+      if (typeof found === 'number') this.ducks = { found, total: total || 7 };
+      if (this.ctx.tickets) this.renderHomeWidget(this.ctx.tickets.ticketsView());
+    });
 
     this.buildMap();
     this.renderInventory();
@@ -270,14 +281,15 @@ export class PhoneUI {
     const tracked = tickets.find((t) => t.tracked);
     const resolved = tickets.filter((t) => t.status === 'resolved').length;
     const combo = this.ctx.tickets?.combo || 0;
+    const duckTag = this.ducks.found > 0 ? ` · 🦆 ${this.ducks.found}/${this.ducks.total}` : '';
     const el = $('#home-widget');
     if (!tracked) {
-      el.innerHTML = `<div class="hw-kicker">SHIFT PROGRESS · ${resolved}/${tickets.length}</div><div class="hw-title">${tickets.every((t) => t.status === 'resolved') ? 'All tickets resolved 🎉' : 'None — open Tickets'}</div>`;
+      el.innerHTML = `<div class="hw-kicker">SHIFT PROGRESS · ${resolved}/${tickets.length}${duckTag}</div><div class="hw-title">${tickets.every((t) => t.status === 'resolved') ? 'All tickets resolved 🎉' : 'None — open Tickets'}</div>`;
       return;
     }
     const step = tracked.steps[tracked.step];
     const streakTag = combo >= 2 ? ` · 🔥 ${combo}x` : '';
-    el.innerHTML = `<div class="hw-kicker">ACTIVE TICKET · #${tracked.id} · ${resolved}/${tickets.length}${streakTag}</div><div class="hw-title">${escapeHtml(tracked.title)}</div><div class="hw-step">${escapeHtml(step ? step.label : 'Resolved')}</div>`;
+    el.innerHTML = `<div class="hw-kicker">ACTIVE TICKET · #${tracked.id} · ${resolved}/${tickets.length}${streakTag}${duckTag}</div><div class="hw-title">${escapeHtml(tracked.title)}</div><div class="hw-step">${escapeHtml(step ? step.label : 'Resolved')}</div>`;
   }
 
   /* ---------------- inventory ---------------- */
@@ -407,8 +419,26 @@ export class Hud {
     this.ctx = ctx;
     this.root = $('#hud');
     this.tooltip = $('#tooltip');
+    this.ttTitleEl = this.tooltip.querySelector('.tt-title');
+    this.ttSubEl = this.tooltip.querySelector('.tt-sub');
+    this.hudTimerEl = $('#hud-timer');
+    this.hudSlaWrap = $('#hud-sla-wrap');
+    this.hudSlaEl = $('#hud-sla');
+    this.hudDistWrap = $('#hud-dist-wrap');
+    this.hudDistEl = $('#hud-dist');
+    this.hudMoodWrap = $('#hud-mood-wrap');
+    this.hudMoodEl = $('#hud-mood');
+    this.coffeePill = $('#coffee-pill');
+    this.coffeeTimerEl = $('#coffee-timer');
     this.lastTimerText = '';
     this.lastSlaText = '';
+    this.lastDistText = '';
+    this.lastMoodState = '';
+    this.lastCoffeeText = '';
+    this.lastTtKey = '';
+    this.lastTtX = -1;
+    this.lastTtY = -1;
+    this.ttWidth = 220;
     this.summaryContinue = null;
     this.countdownTimer = null;
     this.testerTimer = null;
@@ -488,6 +518,20 @@ export class Hud {
         mistakes: mistakes || 0
       });
     });
+    ctx.bus.on('training:trivia', ({ correct, score, total } = {}) => {
+      if (!total) return;
+      const pct = (correct || 0) / total;
+      const grade = pct >= 0.9 ? 'S' : pct >= 0.75 ? 'A' : pct >= 0.5 ? 'B' : 'C';
+      saveLabRecord({
+        playerName: ctx.state.playerName || 'OJT',
+        lab: 'tv-trivia',
+        label: 'Alorika TV Trivia',
+        seconds: Math.max(1, 10000 - (score || 0)),
+        metric: `${correct}/${total} (${score || 0} pts)`,
+        grade,
+        mistakes: Math.max(0, total - (correct || 0))
+      });
+    });
   }
 
   initCompass() {
@@ -511,41 +555,71 @@ export class Hud {
     this.compassTrack = track;
     this.compassEl = $('#compass');
     this.compassPip = $('#compass-pip');
+    this.compassWidth = 300;
+    this.lastCompassDim = null;
+    this.lastCompassOffset = NaN;
+    this.lastPipVis = null;
+    this.lastPipLeft = NaN;
+    const syncCompassW = () => {
+      if (this.compassEl) this.compassWidth = this.compassEl.clientWidth || Math.min(300, Math.round(window.innerWidth * 0.4));
+    };
+    window.addEventListener('resize', syncCompassW, { passive: true });
+    this.syncCompassWidth = syncCompassW;
   }
 
   setCompass(player, waypoint) {
     if (!this.compassTrack || !this.compassEl) return;
-    const dim = this.ctx.workbench?.active || this.ctx.state.modalOpen;
-    this.compassEl.classList.toggle('dim', !!dim);
+    const dim = !!(this.ctx.workbench?.active || this.ctx.state.modalOpen);
+    if (dim !== this.lastCompassDim) {
+      this.lastCompassDim = dim;
+      this.compassEl.classList.toggle('dim', dim);
+    }
     if (dim) return;
     const pxPerDeg = 2.4;
-    const width = this.compassEl.clientWidth || 300;
+    const width = this.compassWidth || 300;
     const heading = (((-player.yaw * 180) / Math.PI) % 360 + 360) % 360;
-    const offset = width / 2 - heading * pxPerDeg;
-    this.compassTrack.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
+    const offset = Math.round((width / 2 - heading * pxPerDeg) * 2) / 2;
+    if (offset !== this.lastCompassOffset) {
+      this.lastCompassOffset = offset;
+      this.compassTrack.style.transform = `translate3d(${offset}px, 0, 0)`;
+    }
 
     if (!waypoint) {
-      this.compassPip.classList.add('hidden');
+      if (this.lastPipVis !== false) {
+        this.lastPipVis = false;
+        this.compassPip.classList.add('hidden');
+      }
       return;
     }
     const dx = waypoint.x - player.pos.x;
     const dz = waypoint.z - player.pos.z;
-    if (Math.hypot(dx, dz) < 1.1) {
-      this.compassPip.classList.add('hidden');
+    if (dx * dx + dz * dz < 1.21) {
+      if (this.lastPipVis !== false) {
+        this.lastPipVis = false;
+        this.compassPip.classList.add('hidden');
+      }
       return;
     }
     const bearing = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
     const rel = ((bearing - heading + 540) % 360) - 180;
     const maxAngle = Math.min(58, (width / 2 - 14) / pxPerDeg);
     const clamped = Math.max(-maxAngle, Math.min(maxAngle, rel));
-    this.compassPip.classList.remove('hidden');
-    this.compassPip.style.left = `${(width / 2 + clamped * pxPerDeg).toFixed(1)}px`;
-    this.compassPip.style.opacity = Math.abs(rel) > maxAngle ? '0.65' : '1';
+    if (this.lastPipVis !== true) {
+      this.lastPipVis = true;
+      this.compassPip.classList.remove('hidden');
+    }
+    const pipLeft = Math.round((width / 2 + clamped * pxPerDeg) * 2) / 2;
+    if (pipLeft !== this.lastPipLeft) {
+      this.lastPipLeft = pipLeft;
+      this.compassPip.style.left = `${pipLeft}px`;
+      this.compassPip.style.opacity = Math.abs(rel) > maxAngle ? '0.65' : '1';
+    }
   }
 
   show() {
     this.root.classList.remove('hidden');
     $('#phone-toggle').classList.remove('hidden');
+    if (this.syncCompassWidth) this.syncCompassWidth();
   }
 
   setMuted(muted) {
@@ -591,31 +665,57 @@ export class Hud {
     const txt = formatTime(seconds);
     if (txt !== this.lastTimerText) {
       this.lastTimerText = txt;
-      $('#hud-timer').textContent = txt;
+      this.hudTimerEl.textContent = txt;
     }
-    const slaWrap = $('#hud-sla-wrap');
+    const slaWrap = this.hudSlaWrap;
     if (slaLeft == null) {
-      slaWrap.classList.add('hidden');
+      if (this.lastSlaText !== null) {
+        this.lastSlaText = null;
+        slaWrap.classList.add('hidden');
+      }
       return;
     }
-    slaWrap.classList.remove('hidden');
     const stxt = slaLeft <= 0 ? 'BREACH' : formatTime(slaLeft);
     if (stxt !== this.lastSlaText) {
+      if (this.lastSlaText === null) slaWrap.classList.remove('hidden');
       this.lastSlaText = stxt;
-      $('#hud-sla').textContent = stxt;
+      this.hudSlaEl.textContent = stxt;
+      slaWrap.classList.toggle('warn', slaLeft > 20 && slaLeft <= 45);
+      slaWrap.classList.toggle('danger', slaLeft <= 20);
     }
-    slaWrap.classList.toggle('warn', slaLeft > 20 && slaLeft <= 45);
-    slaWrap.classList.toggle('danger', slaLeft <= 20);
   }
 
   setDistance(meters) {
-    const wrap = $('#hud-dist-wrap');
-    if (meters == null || meters < 1.2) {
-      wrap.classList.add('hidden');
+    const txt = meters == null || meters < 1.2 ? '' : `${Math.round(meters)}m`;
+    if (txt === this.lastDistText) return;
+    this.lastDistText = txt;
+    if (!txt) {
+      this.hudDistWrap.classList.add('hidden');
       return;
     }
-    wrap.classList.remove('hidden');
-    $('#hud-dist').textContent = `${Math.round(meters)}m`;
+    this.hudDistWrap.classList.remove('hidden');
+    this.hudDistEl.textContent = txt;
+  }
+
+  setMood(state) {
+    if (!this.hudMoodWrap) return;
+    const key = state || '';
+    if (key === this.lastMoodState) return;
+    this.lastMoodState = key;
+    if (!key) {
+      this.hudMoodWrap.classList.add('hidden');
+      return;
+    }
+    this.hudMoodWrap.classList.remove('hidden', 'waiting', 'urgent');
+    if (key === 'calm') {
+      this.hudMoodEl.textContent = '😊 Calm';
+    } else if (key === 'waiting') {
+      this.hudMoodWrap.classList.add('waiting');
+      this.hudMoodEl.textContent = '😅 Waiting';
+    } else {
+      this.hudMoodWrap.classList.add('urgent');
+      this.hudMoodEl.textContent = '😰 Urgent';
+    }
   }
 
   setCarry(items) {
@@ -631,13 +731,15 @@ export class Hud {
   }
 
   setCoffee(secondsLeft) {
-    const el = $('#coffee-pill');
-    if (!secondsLeft || secondsLeft <= 0) {
-      el.classList.add('hidden');
+    const txt = !secondsLeft || secondsLeft <= 0 ? '' : `${Math.ceil(secondsLeft)}s`;
+    if (txt === this.lastCoffeeText) return;
+    this.lastCoffeeText = txt;
+    if (!txt) {
+      this.coffeePill.classList.add('hidden');
       return;
     }
-    el.classList.remove('hidden');
-    $('#coffee-timer').textContent = `${Math.ceil(secondsLeft)}s`;
+    this.coffeePill.classList.remove('hidden');
+    this.coffeeTimerEl.textContent = txt;
   }
 
   setCombo(count) {
@@ -687,14 +789,24 @@ export class Hud {
 
   showTooltip(x, y, title, sub, tone = 'ok') {
     const tt = this.tooltip;
-    tt.querySelector('.tt-title').textContent = title;
-    tt.querySelector('.tt-sub').textContent = sub || '';
-    tt.dataset.tone = tone;
-    const pad = 18;
-    const w = tt.offsetWidth || 200;
-    const left = x + pad + w > window.innerWidth ? x - pad - w : x + pad;
-    tt.style.transform = `translate(${Math.round(left)}px, ${Math.round(y + pad)}px)`;
-    tt.classList.add('show');
+    const key = `${title}\0${sub || ''}\0${tone}`;
+    if (key !== this.lastTtKey) {
+      this.lastTtKey = key;
+      this.ttTitleEl.textContent = title;
+      this.ttSubEl.textContent = sub || '';
+      tt.dataset.tone = tone;
+      this.ttWidth = tt.offsetWidth || 220;
+    }
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    if (rx !== this.lastTtX || ry !== this.lastTtY || !tt.classList.contains('show')) {
+      this.lastTtX = rx;
+      this.lastTtY = ry;
+      const pad = 18;
+      const left = rx + pad + this.ttWidth > window.innerWidth ? rx - pad - this.ttWidth : rx + pad;
+      tt.style.transform = `translate3d(${left}px, ${ry + pad}px, 0)`;
+      tt.classList.add('show');
+    }
   }
 
   hideTooltip() {
@@ -1000,7 +1112,8 @@ export class Hud {
 
     const achBox = $('#final-ach');
     if (achBox) {
-      const unlocked = this.ctx.achievements?.unlocked;
+      const ach = this.ctx.achievements;
+      const unlocked = ach?.unlocked;
       if (unlocked && unlocked.size > 0) {
         const labels = {
           first: '🎉 First Day Jitters',
@@ -1022,12 +1135,15 @@ export class Hud {
           post: '🖥️ It POSTs!',
           paste: '🧴 Thermal Paste Artist',
           shield: '🛡️ The I/O Shield Club',
-          detective: '🕵️ Fault Finder'
+          detective: '🕵️ Fault Finder',
+          ducks: '🦆 Rubber Duck Debugger',
+          trivia: '🧠 Know-It-All'
         };
+        const totalAch = ach?.all?.length || Object.keys(labels).length;
         const chips = [...unlocked]
-          .map((id) => `<span class="final-ach-chip">${escapeHtml(labels[id] || `🏅 ${id}`)}</span>`)
+          .map((id) => `<span class="final-ach-chip">${escapeHtml(ach?.label?.(id) || labels[id] || `🏅 ${id}`)}</span>`)
           .join('');
-        achBox.innerHTML = `<div class="final-ach-head">Achievements Unlocked (${unlocked.size}/20) · Press J anytime</div><div class="final-ach-list">${chips}</div>`;
+        achBox.innerHTML = `<div class="final-ach-head">Achievements Unlocked (${unlocked.size}/${totalAch}) · Press J anytime</div><div class="final-ach-list">${chips}</div>`;
         achBox.classList.remove('hidden');
       } else {
         achBox.classList.add('hidden');
@@ -1060,8 +1176,8 @@ export class Hud {
     const me = (this.ctx.state.playerName || '').toLowerCase();
 
     if (isLabs) {
-      if (desc) desc.textContent = 'Fastest verified times on the RJ45 Crimping Station & PC Parts Lab.';
-      if (head) head.innerHTML = '<tr><th>#</th><th>OJT</th><th>Lab</th><th>Time</th><th>Grade</th></tr>';
+      if (desc) desc.textContent = 'Fastest verified times & best Trivia scores across the Training Center.';
+      if (head) head.innerHTML = '<tr><th>#</th><th>OJT</th><th>Lab</th><th>Result</th><th>Grade</th></tr>';
       src.className = 'lb-source local';
       src.textContent = '● Local · Training Center';
       const rows = getLabLeaderboard(15);
@@ -1069,10 +1185,11 @@ export class Hud {
         ? rows
             .map((e, i) => {
               const medal = ['🥇', '🥈', '🥉'][i] || i + 1;
-              return `<tr class="${(e.name || '').toLowerCase() === me ? 'me' : ''}"><td>${medal}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.label)}</td><td>${formatTime(e.seconds)}</td><td><span class="lb-grade" data-grade="${escapeHtml(e.grade)}">${escapeHtml(e.grade)}</span></td></tr>`;
+              const result = e.metric ? escapeHtml(e.metric) : formatTime(e.seconds);
+              return `<tr class="${(e.name || '').toLowerCase() === me ? 'me' : ''}"><td>${medal}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.label)}</td><td>${result}</td><td><span class="lb-grade" data-grade="${escapeHtml(e.grade)}">${escapeHtml(e.grade)}</span></td></tr>`;
             })
             .join('')
-        : '<tr><td colspan="5" class="lb-empty">No lab runs yet — try the RJ45 Crimping Station or PC Parts Lab in the Equipment Room!</td></tr>';
+        : '<tr><td colspan="5" class="lb-empty">No lab runs yet — try the RJ45 Crimping Station, PC Parts Lab, or Alorika TV Trivia!</td></tr>';
       return;
     }
 

@@ -145,7 +145,7 @@ export async function getLeaderboard(limit = 10) {
 
 const GRADE_RANK = { S: 0, A: 1, B: 2, C: 3, D: 4, F: 5 };
 
-export function saveLabRecord({ playerName, lab, label, seconds, grade = 'A', mistakes = 0 }) {
+export function saveLabRecord({ playerName, lab, label, seconds, grade = 'A', mistakes = 0, metric = null }) {
   if (!playerName || !lab || !Number.isFinite(seconds) || seconds <= 0) return;
   try {
     const list = JSON.parse(localStorage.getItem(LAB_KEY) || '[]');
@@ -157,6 +157,7 @@ export function saveLabRecord({ playerName, lab, label, seconds, grade = 'A', mi
       lab,
       label: label || lab,
       seconds: Math.max(1, Math.round(seconds)),
+      metric: metric || null,
       grade: grade || 'A',
       mistakes: Math.max(0, Math.round(mistakes || 0)),
       updated_at: new Date().toISOString()

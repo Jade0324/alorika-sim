@@ -59,8 +59,10 @@ class PlayerController {
     this.coffeeLeft = 0;
     this.sensitivity = 1;
     this.invertY = false;
+    this.reduceMotion = false;
     this.jitterLeft = 0;
     this.jitterTime = 0;
+    this.targetFov = 60;
     this.euler = new THREE.Euler(0, 0, 0, 'YXZ');
   }
 
@@ -74,14 +76,14 @@ class PlayerController {
   }
 
   getEyePosition(out) {
-    return out.set(this.pos.x, this.eyeHeight + this.bob, this.pos.z);
+    return out.set(this.pos.x, this.eyeHeight + (this.reduceMotion ? 0 : this.bob), this.pos.z);
   }
 
   getQuaternion(out) {
     let pitch = this.pitch;
     let yaw = this.yaw;
     let roll = 0;
-    if (this.jitterLeft > 0) {
+    if (this.jitterLeft > 0 && !this.reduceMotion) {
       const k = Math.min(1, this.jitterLeft / 2);
       const jt = this.jitterTime;
       yaw += Math.sin(jt * 31) * 0.0032 * k;
@@ -92,9 +94,14 @@ class PlayerController {
     return out.setFromEuler(this.euler);
   }
 
-  applyToCamera(camera) {
+  applyToCamera(camera, dt = 0) {
     this.getEyePosition(camera.position);
     this.getQuaternion(camera.quaternion);
+    const wantFov = this.reduceMotion ? 60 : this.targetFov;
+    if (dt > 0 && Math.abs(camera.fov - wantFov) > 0.03) {
+      camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-dt * 7));
+      camera.updateProjectionMatrix();
+    }
   }
 
   look(dx, dy) {
@@ -168,6 +175,7 @@ class PlayerController {
     if (moving > 0.4) {
       this.bobPhase += dt * moving * 2.6;
       this.bob = Math.sin(this.bobPhase) * 0.035;
+      this.targetFov = moving > 4.2 ? (this.coffeeLeft > 0 ? 67 : 64) : this.coffeeLeft > 0 ? 62.5 : 60;
       this.stepAccum += dt * moving;
       if (this.stepAccum > 1.6) {
         this.stepAccum = 0;
@@ -175,6 +183,7 @@ class PlayerController {
       }
     } else {
       this.bob *= 1 - Math.min(1, dt * 8);
+      this.targetFov = 60;
     }
     this.checkZone();
   }
@@ -541,7 +550,7 @@ function frame() {
     ctx.inputExtras.update(dt);
     if (!ctx.state.modalOpen) ctx.player.update(dt);
     ctx.workbench.update(dt);
-    if (!ctx.workbench.controllingCamera) ctx.player.applyToCamera(camera);
+    if (!ctx.workbench.controllingCamera) ctx.player.applyToCamera(camera, dt);
     ctx.hud.setCompass(ctx.player, ctx.workbench.active ? null : ctx.tickets.activeWaypoint());
   }
 

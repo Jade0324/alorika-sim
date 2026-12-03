@@ -15,7 +15,8 @@ const DEFAULTS = {
   sensitivity: 1.0,
   invertY: false,
   colorBlind: false,
-  highQuality: true
+  highQuality: true,
+  reduceMotion: false
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -39,7 +40,8 @@ export class Settings {
         sensitivity: clampNum(raw.sensitivity, 0.5, 2.0, DEFAULTS.sensitivity),
         invertY: typeof raw.invertY === 'boolean' ? raw.invertY : DEFAULTS.invertY,
         colorBlind: typeof raw.colorBlind === 'boolean' ? raw.colorBlind : DEFAULTS.colorBlind,
-        highQuality: typeof raw.highQuality === 'boolean' ? raw.highQuality : DEFAULTS.highQuality
+        highQuality: typeof raw.highQuality === 'boolean' ? raw.highQuality : DEFAULTS.highQuality,
+        reduceMotion: typeof raw.reduceMotion === 'boolean' ? raw.reduceMotion : DEFAULTS.reduceMotion
       };
     } catch {
       return { ...DEFAULTS };
@@ -111,6 +113,19 @@ export class Settings {
     bindToggle('#set-invert', 'invertY');
     bindToggle('#set-cb', 'colorBlind');
     bindToggle('#set-quality', 'highQuality');
+    bindToggle('#set-reduce-motion', 'reduceMotion');
+
+    const perfInp = $('#set-perf');
+    if (perfInp) {
+      perfInp.addEventListener('change', () => {
+        const perf = this.ctx.training?.perf;
+        if (perf && typeof perf.toggleOverlay === 'function') {
+          const isOpen = !!perf.overlay?.classList.contains('show');
+          if (isOpen !== perfInp.checked) perf.toggleOverlay();
+        }
+        this.ctx.audio.tap();
+      });
+    }
 
     this.syncInputs();
   }
@@ -135,6 +150,8 @@ export class Settings {
     setChk('#set-invert', v.invertY);
     setChk('#set-cb', v.colorBlind);
     setChk('#set-quality', v.highQuality);
+    setChk('#set-reduce-motion', v.reduceMotion);
+    setChk('#set-perf', !!this.ctx.training?.perf?.overlay?.classList.contains('show'));
   }
 
   applyAudio() {
@@ -150,6 +167,7 @@ export class Settings {
     if (this.ctx.player) {
       this.ctx.player.sensitivity = v.sensitivity;
       this.ctx.player.invertY = v.invertY;
+      this.ctx.player.reduceMotion = v.reduceMotion;
     }
     if (this.ctx.world && typeof this.ctx.world.setColorBlind === 'function') {
       this.ctx.world.setColorBlind(v.colorBlind);

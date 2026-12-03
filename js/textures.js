@@ -802,7 +802,7 @@ function drawPostOk(ctx, w, h, t) {
 export class ScreenTexture {
   constructor({ width = 512, height = 300, mode = 'off', data = {} } = {}) {
     this.canvas = makeCanvas(width, height);
-    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.texture = canvasTexture(this.canvas);
     this.data = { ...data };
     this.mode = mode;

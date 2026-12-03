@@ -48,6 +48,10 @@ export class Interactions {
     this.targetCacheKey = '';
     this.targetCacheLen = -1;
     this.targetCache = [];
+    this.boxDirty = true;
+    this.lastBoxTime = 0;
+    this.lastHoverInfo = null;
+    this.lastHoverTooFar = false;
 
     this.outlineBox = new THREE.Box3();
     this.outline = new THREE.Box3Helper(this.outlineBox, 0x35e0ff);
@@ -176,10 +180,12 @@ export class Interactions {
     if (prev !== next) {
       this.clearHighlight();
       if (next) this.applyHighlight(next);
+      this.boxDirty = true;
     }
     this.hovered = hit;
     if (!hit) {
       this.outline.visible = false;
+      this.lastHoverInfo = null;
       this.ctx.hud.hideTooltip();
       this.ctx.canvas.style.cursor = '';
     }
@@ -189,22 +195,37 @@ export class Interactions {
     const hit = this.hovered;
     if (!hit) return;
     const { entry } = hit;
-    this.outlineBox.makeEmpty();
-    for (const o of entry.objects) if (visibleDeep(o)) this.outlineBox.expandByObject(o);
-    if (this.outlineBox.isEmpty()) {
-      this.outline.visible = false;
-    } else {
-      this.outlineBox.expandByScalar(entry.mode === 'workbench' ? 0.004 : 0.02);
-      this.outline.visible = true;
+    if (this.boxDirty || t - this.lastBoxTime > 0.18) {
+      this.boxDirty = false;
+      this.lastBoxTime = t;
+      this.outlineBox.makeEmpty();
+      for (const o of entry.objects) if (visibleDeep(o)) this.outlineBox.expandByObject(o);
+      if (this.outlineBox.isEmpty()) {
+        this.outline.visible = false;
+      } else {
+        this.outlineBox.expandByScalar(entry.mode === 'workbench' ? 0.004 : 0.02);
+        this.outline.visible = true;
+      }
+      this.lastHoverTooFar = entry.mode !== 'workbench' && hit.distance > entry.range;
+      this.lastHoverInfo = this.ctx.tickets.describe(entry);
+      if (this.outline.visible) {
+        this.outline.material.color.setHex(this.lastHoverTooFar ? 0x8ea0ba : this.lastHoverInfo.tone === 'warn' ? 0xffb020 : 0x35e0ff);
+      }
+      this.ctx.canvas.style.cursor = this.lastHoverTooFar ? 'not-allowed' : 'pointer';
     }
-    const tooFar = entry.mode !== 'workbench' && hit.distance > entry.range;
-    const info = this.ctx.tickets.describe(entry);
     if (this.outline.visible) {
-      this.outline.material.color.setHex(tooFar ? 0x8ea0ba : info.tone === 'warn' ? 0xffb020 : 0x35e0ff);
       this.outline.material.opacity = 0.68 + 0.28 * Math.sin(t * 7);
     }
-    this.ctx.hud.showTooltip(this.pointerPx.x, this.pointerPx.y, info.title, tooFar ? 'Move closer to interact' : info.sub, tooFar ? 'far' : info.tone || 'ok');
-    this.ctx.canvas.style.cursor = tooFar ? 'not-allowed' : 'pointer';
+    const info = this.lastHoverInfo;
+    if (info) {
+      this.ctx.hud.showTooltip(
+        this.pointerPx.x,
+        this.pointerPx.y,
+        info.title,
+        this.lastHoverTooFar ? 'Move closer to interact' : info.sub,
+        this.lastHoverTooFar ? 'far' : info.tone || 'ok'
+      );
+    }
   }
 
   highlightFor(material) {

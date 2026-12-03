@@ -390,4 +390,10 @@ export class AudioEngine {
     this.tone({ type: 'square', freq: 1480, start: 0.55, dur: 0.12, gain: 0.09, filter: { freq: 2800 } });
     this.tone({ type: 'square', freq: 1480, start: 1.15, dur: 0.12, gain: 0.09, filter: { freq: 2800 } });
   }
+
+  coolWhoosh() {
+    // crisp cold-air AC compressor spin-up rush
+    this.noise({ dur: 0.45, gain: 0.16, type: 'bandpass', freq: 700, freqEnd: 1900, q: 1.1, attack: 0.08 });
+    this.tone({ type: 'sine', freq: 180, freqEnd: 340, dur: 0.35, gain: 0.07 });
+  }
 }

@@ -60,6 +60,9 @@
         <div class="stat dist hidden" id="hud-dist-wrap" title="Distance to active objective">
           <span id="hud-dist">0m</span>
         </div>
+        <div class="stat mood hidden" id="hud-mood-wrap" title="Customer satisfaction / urgency">
+          <span id="hud-mood">&#128522; Calm</span>
+        </div>
       </div>
     </div>
 
@@ -499,6 +502,14 @@
         <label class="set-toggle">
           <div><b>High-Quality Reflections (PBR)</b><small>Environment reflections &amp; sharper display scaling</small></div>
           <input id="set-quality" type="checkbox" checked>
+        </label>
+        <label class="set-toggle">
+          <div><b>Reduce Motion</b><small>Disable walking head-bob, sprint FOV kick &amp; caffeine shake</small></div>
+          <input id="set-reduce-motion" type="checkbox">
+        </label>
+        <label class="set-toggle">
+          <div><b>FPS &amp; Draw-Call Overlay</b><small>Show live performance stats (shortcut: <kbd>`</kbd>)</small></div>
+          <input id="set-perf" type="checkbox">
         </label>
       </div>
 

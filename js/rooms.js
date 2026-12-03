@@ -929,7 +929,8 @@ export function buildWorld(scene) {
   plane(root, 1.25, 0.625, texMat(TX.makeFloorDirTexture(), { roughness: 0.4 }), 0, 1.56, -1.875, 0);
   // Hallway Floor 3 Shift Notice Corkboard (south wall, balanced opposite Values poster)
   box(root, 1.19, 0.89, 0.03, M.wood, 2.6, 1.6, 1.89);
-  plane(root, 1.12, 0.82, texMat(TX.makeCorkboardTexture(), { roughness: 0.88 }), 2.6, 1.6, 1.872, Math.PI);
+  const corkboard = plane(root, 1.12, 0.82, texMat(TX.makeCorkboardTexture(), { roughness: 0.88 }), 2.6, 1.6, 1.872, Math.PI);
+  register(corkboard, 'deco:corkboard', 'Floor 3 Notice Corkboard', { range: 3.4 });
   buildPlant(root, M, -11.4, 1.4);
   buildPlant(root, M, 11.4, -1.4);
   colliders.push({ minX: -11.7, maxX: -11.1, minZ: 1.1, maxZ: 1.7 }, { minX: 11.1, maxX: 11.7, minZ: -1.7, maxZ: -1.1 });
@@ -1078,13 +1079,14 @@ export function buildWorld(scene) {
   colliders.push({ minX: -3.95, maxX: -3.25, minZ: -11.65, maxZ: -10.95 });
 
   // lounge sofa
-  const sofa = new THREE.Group();
+  const sofa = keep(new THREE.Group());
   sofa.position.set(-7.4, 0, -11.35);
   root.add(sofa);
   box(sofa, 1.8, 0.4, 0.8, M.sofa, 0, 0.2, 0);
   box(sofa, 1.8, 0.5, 0.18, M.sofa, 0, 0.6, -0.31);
   box(sofa, 0.18, 0.55, 0.8, M.sofa, -0.86, 0.35, 0);
   box(sofa, 0.18, 0.55, 0.8, M.sofa, 0.86, 0.35, 0);
+  register(sofa, 'deco:sofa', 'IT Hub Lounge Sofa', { range: 3.2 });
   colliders.push({ minX: -8.35, maxX: -6.45, minZ: -11.8, maxZ: -10.9 });
 
   /* ---------------- EQUIPMENT & SERVER ROOM ---------------- */
@@ -1640,13 +1642,23 @@ export function buildWorld(scene) {
   addHint('bench:power', benchPc, V(0.14, 0.12, 0.24), 0.028, Z_AXIS);
   colliders.push({ minX: 8.95, maxX: 10.65, minZ: -4.65, maxZ: -3.75 });
 
-  // CRAC cooling unit
-  const crac = new THREE.Group();
+  // CRAC cooling unit (interactive — switches to 34°C alarm during Live Shift Overheat chaos event)
+  const crac = keep(new THREE.Group());
   crac.position.set(11.45, 0, -9.2);
   root.add(crac);
   box(crac, 0.8, 2.1, 1.6, M.plasticLight, 0, 1.05, 0);
   plane(crac, 1.4, 0.9, ventMat, -0.401, 1.45, 0, -Math.PI / 2);
-  plane(crac, 0.3, 0.12, texMat(TX.makeLabelTexture('18°C', { width: 128, height: 52, bg: '#0a2340', fg: '#8fd3ff', size: 34 }), { basic: true }), -0.401, 0.75, 0.4, -Math.PI / 2);
+  const cracTexCool = TX.makeLabelTexture('18°C', { width: 128, height: 52, bg: '#0a2340', fg: '#8fd3ff', size: 34 });
+  const cracTexHot = TX.makeLabelTexture('34°C!', { width: 128, height: 52, bg: '#5c0b16', fg: '#ff6b7a', size: 34 });
+  const cracDispMat = texMat(cracTexCool, { basic: true });
+  plane(crac, 0.3, 0.12, cracDispMat, -0.401, 0.75, 0.4, -Math.PI / 2);
+  const cracLed = addLed(crac, V(-0.405, 0.75, 0.6), { size: 0.01, color: 'blue', normal: V(-1, 0, 0) });
+  register(crac, 'deco:crac', 'CRAC Cooling Unit (18°C)', { range: 3.4 });
+  const setCracHot = (hot) => {
+    cracDispMat.map = hot ? cracTexHot : cracTexCool;
+    cracDispMat.needsUpdate = true;
+    cracLed.set(hot ? 'red' : 'blue', hot ? 'blink' : 'solid', hot ? 2.4 : 1.5);
+  };
   colliders.push({ minX: 11.0, maxX: 11.9, minZ: -10.05, maxZ: -8.35 });
   buildPlant(root, M, 11.35, -2.6, 0.9);
   colliders.push({ minX: 11.0, maxX: 11.7, minZ: -2.95, maxZ: -2.25 });
@@ -2301,7 +2313,8 @@ export function buildWorld(scene) {
     if (ledSceneCanvas && ledSceneCanvas.height > 0) {
       glowMat.uniforms.uHalfHeight.value = ledSceneCanvas.height * 0.5;
     }
-    if (tweens.length > 0) root.updateMatrixWorld(false);
+    const animating = tweens.length > 0;
+    if (animating) root.updateMatrixWorld(false);
     let matDirty = false;
     let colDirty = false;
     let glowPosDirty = false;
@@ -2310,34 +2323,40 @@ export function buildWorld(scene) {
     for (let i = 0; i < leds.length; i++) {
       const led = leds[i];
       const vis = isParentVisible(led.parent);
-      const on = vis && led.isOn(t);
-      const mw = led.parent.matrixWorld;
-      ledTmpP.copy(led.localPos).applyMatrix4(mw);
-      const moved =
-        vis !== led.lastVis ||
-        Math.abs(ledTmpP.x - led.lastX) > 1e-4 ||
-        Math.abs(ledTmpP.y - led.lastY) > 1e-4 ||
-        Math.abs(ledTmpP.z - led.lastZ) > 1e-4;
-      if (moved) {
-        const pScale = mw.getMaxScaleOnAxis();
-        const s = vis ? led.size * pScale : 0;
-        ledTmpM.makeScale(s, s, s);
-        ledTmpM.setPosition(ledTmpP);
-        ledInst.setMatrixAt(i, ledTmpM);
-        matDirty = true;
+      const visChanged = vis !== led.lastVis;
+      // Fast path: skip matrix math on static LEDs unless a tween is running or visibility toggled
+      let moved = visChanged;
+      if (animating || visChanged) {
+        const mw = led.parent.matrixWorld;
+        ledTmpP.copy(led.localPos).applyMatrix4(mw);
+        if (
+          visChanged ||
+          Math.abs(ledTmpP.x - led.lastX) > 1e-4 ||
+          Math.abs(ledTmpP.y - led.lastY) > 1e-4 ||
+          Math.abs(ledTmpP.z - led.lastZ) > 1e-4
+        ) {
+          moved = true;
+          const pScale = mw.getMaxScaleOnAxis();
+          const s = vis ? led.size * pScale : 0;
+          ledTmpM.makeScale(s, s, s);
+          ledTmpM.setPosition(ledTmpP);
+          ledInst.setMatrixAt(i, ledTmpM);
+          matDirty = true;
 
-        ledTmpG.copy(led.localGlowPos).applyMatrix4(mw);
-        glowPosArr[i * 3] = ledTmpG.x;
-        glowPosArr[i * 3 + 1] = ledTmpG.y;
-        glowPosArr[i * 3 + 2] = ledTmpG.z;
-        glowPosDirty = true;
+          ledTmpG.copy(led.localGlowPos).applyMatrix4(mw);
+          glowPosArr[i * 3] = ledTmpG.x;
+          glowPosArr[i * 3 + 1] = ledTmpG.y;
+          glowPosArr[i * 3 + 2] = ledTmpG.z;
+          glowPosDirty = true;
 
-        led.lastX = ledTmpP.x;
-        led.lastY = ledTmpP.y;
-        led.lastZ = ledTmpP.z;
-        led.lastVis = vis;
-        led.parentScale = pScale;
+          led.lastX = ledTmpP.x;
+          led.lastY = ledTmpP.y;
+          led.lastZ = ledTmpP.z;
+          led.lastVis = vis;
+          led.parentScale = pScale;
+        }
       }
+      const on = vis && led.isOn(t);
       const hex = on ? led.hex : LED_HEX.off;
       if (on !== led.lastOn || hex !== led.lastHex || moved) {
         ledTmpCol.setHex(hex);
@@ -2519,6 +2538,7 @@ export function buildWorld(scene) {
     },
     spawnConfetti,
     setBrownout,
+    setCracHot,
     setColorBlind(on) {
       colorBlindLeds = !!on;
       for (const led of leds) led.refreshColor();
