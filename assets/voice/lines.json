@@ -426,6 +426,18 @@
       "speaker": "marco",
       "group": "pclab",
       "text": "Every part on the mat! Now put it all back together."
+    },
+    {
+      "id": "pq_ring",
+      "speaker": "marco",
+      "group": "popquiz",
+      "text": "Pop quiz, OJT! Answer fast."
+    },
+    {
+      "id": "pq_late",
+      "speaker": "marco",
+      "group": "popquiz",
+      "text": "Too slow! The SLA just breached."
     }
   ]
 }

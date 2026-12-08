@@ -1894,7 +1894,7 @@ export class CrimpStation {
     this.group.visible = !this.ctx.state.started || zone === 'equipment' || zone === 'hallway' || this.active;
     if (!this.group.visible) return;
     this.rig.update(dt);
-    if (this.badge.visible) this.badge.position.y = 1.6 + Math.sin(this.time * 2.2) * 0.03;
+    if (this.badge.visible) this.badge.position.y = 1.6 + (this.center.reduceMotion ? 0 : Math.sin(this.time * 2.2) * 0.03);
     for (const u of this.tester.units) u.strip.update(this.time);
     if (!this.active || !this.session) return;
     const s = this.session;

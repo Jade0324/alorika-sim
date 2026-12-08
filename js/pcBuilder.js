@@ -58,7 +58,7 @@ const CABLE_INFO = {
   eps: { name: 'EPS 8-pin (CPU power)', short: 'EPS 8-pin', what: 'Top-left of the board: power for the CPU. Forgetting it = no POST at all.' },
   atx24: { name: '24-pin ATX (board power)', short: '24-pin ATX', what: 'The big one. Main power for the motherboard.' },
   cpufan: { name: 'CPU_FAN cable', short: 'CPU_FAN', what: '4-pin fan header. Without it the BIOS shouts “CPU Fan Error!”.' },
-  fpanel: { name: 'Front-panel connector', short: 'Front panel', what: 'Wires the case power button and LEDs to the board. No connector, no power button!' },
+  fpanel: { name: 'Front-panel connector', short: 'Front panel', what: 'Four tiny plugs (POWER SW, RESET SW, HDD LED, POWER LED) wire the case buttons and lights to the board header. No connector, no power button! LED plugs have a + side.' },
   sataData1: { name: 'SATA data cable (SSD)', short: 'SATA data · SSD', what: 'Thin red cable: SSD ↔ motherboard SATA port.' },
   sataPower1: { name: 'SATA power cable (SSD)', short: 'SATA power · SSD', what: 'Flat black cable: PSU → SSD.' },
   sataData2: { name: 'SATA data cable (HDD)', short: 'SATA data · HDD', what: 'Thin red cable: HDD ↔ motherboard SATA port.' },
@@ -86,7 +86,7 @@ const PART_NEEDS = { cpu: ['mobo'], cooler: ['cpu'], ram1: ['mobo'], ram2: ['mob
 // spread up/down/sideways as well as outwards, so the labels do not stack on top of each other
 const EXPLODE = {
   panel: V(0, 0, 0.34), cooler: V(0.0, 0.13, 0.22), cpu: V(-0.06, 0.07, 0.15), ram1: V(0.1, 0.15, 0.12), ram2: V(0.17, 0.12, 0.12),
-  gpu: V(0.02, -0.08, 0.26), m2: V(-0.13, 0.02, 0.18), ssd: V(0.06, -0.11, 0.22), hdd: V(0.19, -0.06, 0.18), psu: V(-0.2, -0.1, 0.2),
+  gpu: V(0.02, -0.08, 0.26), m2: V(-0.13, 0.02, 0.18), ssd: V(0.06, -0.11, 0.22), hdd: V(0.2, 0.0, 0.2), psu: V(-0.2, 0.0, 0.2),
   mobo: V(0, 0.02, 0.07), ioshield: V(-0.21, 0.11, 0.04)
 };
 
@@ -139,7 +139,7 @@ const BUILD_PLAN = [
   ['cable:sataPower2', 'Power.'],
   ['cable:atx24', '24-pin ATX, click.'],
   ['cable:eps', 'EPS 8-pin. Forget this and nothing POSTs.'],
-  ['cable:fpanel', 'Front panel header, so the power button works.'],
+  ['cable:fpanel', 'Front-panel header: **PW** for the power switch, **RS** for reset, LEDs **+** to **+**.'],
   ['part:panel', 'Glass panel back on.'],
   ['cable:display@gpu', 'Monitor cable into the GRAPHICS CARD, not the motherboard.'],
   ['cable:ac', 'AC cord in.'],
@@ -155,8 +155,24 @@ const FAULTS = [
   { id: 'fpanel', story: 'Paolo swears he pressed the power button. Many, many times.', fix: 'The **front-panel** connector (the power button wires) was off the header.', apply: (pc) => pc.forceCable('fpanel', false) },
   { id: 'display', story: 'A new hire plugged the monitor in “wherever it fit”.', fix: 'The **HDMI** was in the motherboard port instead of the graphics card.', apply: (pc) => pc.forceCable('display', true, 'mobo') },
   { id: 'ram', story: 'This PC came back from a courier. It beeps at everyone.', fix: 'Both **RAM sticks** had worked loose: they needed reseating.', apply: (pc) => pc.loosen('ram') },
-  { id: 'm2', story: 'Someone “upgraded” this PC over the weekend. Now it cannot find the OS.', fix: 'The **M.2 SSD** had popped out of its slot.', apply: (pc) => pc.loosen('m2') }
+  { id: 'm2', story: 'Someone “upgraded” this PC over the weekend. Now it cannot find the OS.', fix: 'The **M.2 SSD** had popped out of its slot.', apply: (pc) => pc.loosen('m2') },
+  { id: 'fpswap', story: 'Paolo “tidied up the wires” inside this PC. Now the power button does nothing.', fix: 'The **POWER SW** and **RESET SW** plugs were swapped on the front-panel header.', apply: (pc) => Object.assign(pc.state.fp, { PWR: 'RESET', RESET: 'PWR' }) }
 ];
+
+// Front-panel header (Intel layout). Slots are pin pairs; the silkscreen is what the board prints.
+const FP_SLOTS = {
+  HDD: { row: 0, col: 0, pins: '1 + 3', silk: ['HD+', 'HD−'] },
+  RESET: { row: 0, col: 2, pins: '5 + 7', silk: ['RS−', 'RS+'] },
+  PLED: { row: 1, col: 0, pins: '2 + 4', silk: ['PL+', 'PL−'] },
+  PWR: { row: 1, col: 2, pins: '6 + 8', silk: ['PW+', 'PW−'] }
+};
+const FP_PLUGS = {
+  PWR: { label: 'POWER SW', color: '#e8eef7', led: false, what: 'the power switch', code: 'PW' },
+  RESET: { label: 'RESET SW', color: '#5aa2ff', led: false, what: 'the reset switch', code: 'RS' },
+  HDD: { label: 'H.D.D. LED', color: '#ff6b6b', led: true, what: 'the drive-activity LED', code: 'HD' },
+  PLED: { label: 'POWER LED', color: '#2ee87a', led: true, what: 'the power LED', code: 'PL' }
+};
+const FP_OK = { PWR: 'PWR', RESET: 'RESET', HDD: 'HDD', PLED: 'PLED', hddRev: false, pledRev: false };
 
 /* ------------------------------------------------------------------ */
 /* The lab                                                             */
@@ -181,7 +197,7 @@ export class PcBuilder {
     this.stats = this.loadStats();
     this.parts = {};
     this.cables = {};
-    this.state = { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false };
+    this.state = { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false, fp: { ...FP_OK } };
     this.session = null; // { phase, start, mistakes, hints, demo }
     this.rgbMats = [];
 
@@ -247,8 +263,8 @@ export class PcBuilder {
     this.monitor = this.buildMonitor(g);
     this.buildDesk(g);
 
-    // explore click target + collider
-    const hit = hitProxy(g, 2.46, 1.5, 0.86, 0, 0.75, 0);
+    // explore click target + collider (top just below the case top, so the duck up there stays clickable)
+    const hit = hitProxy(g, 2.46, 1.38, 0.86, 0, 0.69, 0);
     register(this.ctx, hit, 'pcbuild:bench', 'PC Parts Lab', {
       range: 3.8,
       describe: () => ({ title: 'PC Parts Lab 🖥️', sub: 'Tear down & rebuild a real PC · Click to open the bench' })
@@ -374,8 +390,10 @@ export class PcBuilder {
     box(c, 0.05, 0.08, 0.004, shell, -0.2, 0.07, 0.102);
     box(c, 0.05, 0.08, 0.004, shell, 0.06, 0.07, 0.102);
     plane(c, 0.09, 0.018, labelMat('ALORIKA', { width: 256, height: 52, bg: '#121519', fg: '#35e0ff', size: 34 }), 0.02, 0.135, 0.1045);
-    // HDD cage
-    for (const cz of [-0.085, 0.085]) box(c, 0.12, 0.13, 0.004, M.steel, 0.15, 0.08, cz);
+    // HDD cage: solid wall at the back, an open frame at the front so you can see (and grab) the drive
+    box(c, 0.12, 0.13, 0.004, M.steel, 0.15, 0.08, -0.085);
+    for (const cy of [0.02, 0.14]) box(c, 0.12, 0.01, 0.004, M.steel, 0.15, cy, 0.085);
+    for (const cx of [0.093, 0.207]) box(c, 0.006, 0.13, 0.004, M.steel, cx, 0.08, 0.085);
     box(c, 0.12, 0.004, 0.17, M.steel, 0.15, 0.015, 0);
     // fans (front ×2, rear ×1) with RGB rings
     this.fans = [];
@@ -394,6 +412,15 @@ export class PcBuilder {
     register(this.ctx, btn, 'pcbuild:power', 'Power button', { station: 'pcbuild', mode: 'workbench', describe: () => this.describe('power') });
     mergeStatic(btn);
     this.powerBtn = btn;
+    // reset button + drive-activity LED, on the front-top I/O panel
+    const rbtn = keep(new THREE.Group());
+    rbtn.position.set(0.19, 0.4834, 0.004);
+    c.add(rbtn);
+    cyl(rbtn, 0.0045, 0.0045, 0.003, std(0x8a1f1f, 0.5), 0, 0, 0, 12);
+    hitProxy(rbtn, 0.022, 0.016, 0.022);
+    register(this.ctx, rbtn, 'pcbuild:resetbtn', 'Reset button', { station: 'pcbuild', mode: 'workbench', describe: () => this.describe('resetbtn') });
+    mergeStatic(rbtn);
+    this.hddLed = new Led(c, V(0.205, 0.4834, 0.004), { size: 0.0022, color: 'off', normal: V(0, 1, 0) });
     mergeStatic(c);
     return c;
   }
@@ -546,6 +573,16 @@ export class PcBuilder {
     })();
     box(ios, 0.0015, 0.152, 0.042, std(0xffffff, 0.4, 0.7, { map: iosTex }), 0, 0, 0);
     this.addPart('ioshield', ios, V(-0.2232, 0.38, -0.068));
+    // From the side the rear fan hides the shield, so give it a reach-in grab area just inside the
+    // fan. It only exists while the board is out (otherwise it would sit over the board's rear I/O).
+    const iosEntry = ios.userData.entry;
+    if (iosEntry) {
+      this.iosProxy = hitProxy(C, 0.03, 0.16, 0.05, -0.19, 0.38, -0.068);
+      this.iosProxy.userData.keep = true;
+      this.iosProxy.userData.entry = iosEntry;
+      this.iosProxy.visible = false;
+      iosEntry.objects.push(this.iosProxy);
+    }
 
     /* CPU */
     const cpu = new THREE.Group();
@@ -819,10 +856,10 @@ export class PcBuilder {
         off: [V(-0.02, 0.15, -0.06), V(0.02, 0.165, -0.06), V(0.03, 0.172, -0.07), V(0.032, 0.172, -0.075)] },
       sataData2: { mat: red, r: 0.0022, head: [0.008, 0.01, 0.008],
         on: [V(0.098, 0.05, -0.03), V(0.086, 0.11, 0.0), V(0.11, 0.2, 0.0), V(0.088, 0.243, -0.06), V(0.088, 0.243, -0.075)],
-        off: [V(0.098, 0.05, -0.03), V(0.086, 0.1, 0.0), V(0.085, 0.12, 0.03), V(0.085, 0.125, 0.045), V(0.085, 0.125, 0.05)] },
+        off: [V(0.098, 0.05, -0.03), V(0.086, 0.1, 0.0), V(0.1, 0.15, 0.04), V(0.13, 0.158, 0.068), V(0.14, 0.158, 0.075)] },
       sataPower2: { mat: black, r: 0.0025, head: [0.01, 0.008, 0.012],
         on: [V(0.08, 0.1, -0.08), V(0.09, 0.07, -0.07), V(0.098, 0.05, -0.058), V(0.099, 0.046, -0.05)],
-        off: [V(0.08, 0.1, -0.08), V(0.085, 0.11, -0.06), V(0.088, 0.12, -0.045), V(0.088, 0.121, -0.04)] }
+        off: [V(0.08, 0.1, -0.08), V(0.09, 0.15, -0.04), V(0.16, 0.168, 0.035), V(0.185, 0.16, 0.06)] }
     };
     for (const [id, def] of Object.entries(R)) this.addCable(id, C, def);
 
@@ -1190,6 +1227,11 @@ export class PcBuilder {
       this.flagBlockers(block.blockers);
       return this.mistake(block.why);
     }
+    if (id === 'fpanel' && plugging) {
+      this.startPhase('build');
+      this.openHeader();
+      return;
+    }
     if (id === 'display' && plugging) {
       this.held = 'display';
       this.updateRings();
@@ -1223,6 +1265,7 @@ export class PcBuilder {
     if (this.busy) return;
     const held = this.held;
     if (this.tab === 'inspect') return this.showInfo('slot', key);
+    if (held === 'fpanel') return this.say('Finish the front-panel header in the panel first (or put the cable down).');
     if (!held) {
       this.say(key === 'socket' ? 'That is the CPU socket. Pick the CPU up from the mat to install it.' : key.startsWith('PCIE') ? 'PCIe slot. Pick up the graphics card first.' : `DIMM slot ${key}. Pick up a RAM stick first.`);
       return;
@@ -1336,7 +1379,128 @@ export class PcBuilder {
       this.mistake('Nothing! The case power button is not connected: plug the **front-panel** cable into the board.');
       return;
     }
+    if (st.fp.PWR !== 'PWR') {
+      // the case power-switch wires sit on the reset pins: pressing "power" only resets a PC that is off
+      if (this.session && this.session.phase === 'fault' && !this.session.done) {
+        this.observe('You press the power button… nothing. Yet the front-panel cable **is** plugged in. 🤔', 'The **POWER SW** and **RESET SW** plugs are swapped on the front-panel header (**PW** ↔ **RS**). Bonus: try the little red **reset** button!');
+        return;
+      }
+      this.mistake('Nothing! The **POWER SW** plug is not on the **PW** pins of the front-panel header.');
+      return;
+    }
     await this.post();
+  }
+
+  /** The small red reset button. With the plugs swapped, it is the one that turns the PC on. */
+  async pressReset() {
+    if (this.busy) return;
+    const st = this.state;
+    this.sfx.click();
+    const wired = this.plugged('fpanel') && this.installed('mobo');
+    if (!this.plugged('ac') || !this.installed('psu')) return this.say('Nothing happens: there is no power.');
+    if (st.os === 'desktop' || st.os === 'fault') {
+      if (wired && st.fp.RESET === 'RESET') {
+        this.say(st.os === 'fault' ? 'Reset! It tries the POST again…' : 'Reset! The PC restarts without shutting down. (Only for a frozen PC: unsaved work is gone.)');
+        return this.post();
+      }
+      return this.say('The reset button does nothing here: it is not wired to the **RS** pins.');
+    }
+    if (wired && st.fp.RESET === 'PWR') {
+      const hunting = this.session && this.session.phase === 'fault' && !this.session.done;
+      if (hunting) {
+        const s = this.session;
+        const sym = 'The **reset** button turns the PC **on**, but the power button does nothing.';
+        s.symptoms = s.symptoms || [];
+        if (!s.symptoms.includes(sym)) s.symptoms.push(sym);
+        this.lastDiagnosis = 'The **POWER SW** and **RESET SW** plugs are swapped on the front-panel header (**PW** ↔ **RS**).';
+      }
+      this.say('Wait… the **reset** button turned it **on**?! 🤯 Something is wired backwards in there.');
+      return this.post();
+    }
+    this.say('Reset only restarts a PC that is already on.');
+  }
+
+  /* ---------------- front-panel header mini-puzzle ---------------- */
+
+  openHeader() {
+    this.held = 'fpanel';
+    // the LED plugs come out of the cable tie any which way round
+    this.fpWork = { placed: {}, sel: null, rev: { HDD: Math.random() < 0.5, PLED: Math.random() < 0.5 } };
+    this.updateRings();
+    this.render();
+    this.say('The **front-panel header**: four tiny plugs, ten tiny pins. Read the silkscreen: **PW**, **RS**, **HD**, **PL**. LED plugs have a **+** side!');
+  }
+
+  fpAction(cmd) {
+    const w = this.fpWork;
+    if (this.held !== 'fpanel' || !w || this.busy) return;
+    const [verb, key] = cmd.split(':');
+    if (verb === 'pick' && FP_PLUGS[key]) {
+      w.sel = w.sel === key ? null : key;
+      this.sfx.tap();
+    } else if (verb === 'flip' && FP_PLUGS[key] && FP_PLUGS[key].led) {
+      w.rev[key] = !w.rev[key];
+      this.sfx.tap();
+    } else if (verb === 'slot' && FP_SLOTS[key]) {
+      const here = Object.keys(w.placed).find((p) => w.placed[p] === key);
+      if (!w.sel) {
+        if (here) {
+          delete w.placed[here]; // pull it off again
+          this.sfx.call('unplug');
+        }
+      } else if (key !== w.sel) {
+        const want = FP_PLUGS[w.sel];
+        return this.mistake(`Those pins say **${FP_PLUGS[key].code}**: that is ${FP_PLUGS[key].what}. The **${want.label}** plug goes on **${want.code}** (${want.what}).`);
+      } else {
+        w.placed[w.sel] = key;
+        w.sel = null;
+        this.sfx.call('click');
+      }
+    } else if (verb === 'done') {
+      if (Object.keys(w.placed).length < 4) return this.say('Four plugs, four spots. Not done yet!');
+      return this.finishHeader(false);
+    } else if (verb === 'help') {
+      if (this.session && !this.session.demo) this.session.hints = (this.session.hints || 0) + 1;
+      return this.finishHeader(true);
+    }
+    this.render();
+  }
+
+  async finishHeader(byMarco) {
+    const rev = byMarco ? { HDD: false, PLED: false } : this.fpWork.rev;
+    this.state.fp = { ...FP_OK, hddRev: !!rev.HDD, pledRev: !!rev.PLED };
+    this.fpWork = null;
+    if (byMarco) this.say('Like this: **PW** for the power switch, **RS** for reset, and each LED **+** on its **+** pin. (Help costs a little score. 😉)');
+    else if (rev.HDD || rev.PLED) this.say('All four plugged in. Let us see if everything lights up when it runs…');
+    else this.say('All four on the right pins, LEDs the right way round. Neat! 👌');
+    await this.setCable('fpanel', true);
+  }
+
+  headerHtml() {
+    const w = this.fpWork || { placed: {}, sel: null, rev: {} };
+    const at = {};
+    for (const [plug, slot] of Object.entries(w.placed)) at[slot] = plug;
+    const pol = (p) => (FP_PLUGS[p].led ? `<i class="fp-pol">${w.rev[p] ? '− +' : '+ −'}</i>` : '');
+    const slot = (k) => {
+      const S = FP_SLOTS[k];
+      const p = at[k];
+      const inner = p ? `<span class="fp-plug" style="--c:${FP_PLUGS[p].color}"><b>${FP_PLUGS[p].label}</b>${pol(p)}</span>` : '<i class="fp-pin"></i><i class="fp-pin"></i>';
+      return `<button type="button" class="fp-slot ${p ? 'filled' : ''} ${w.sel && !p ? 'target' : ''}" data-act="fp:slot:${k}" style="grid-row:${S.row + 1};grid-column:${S.col + 1} / span 2" title="pins ${S.pins}">${inner}</button>`;
+    };
+    const pool = Object.keys(FP_PLUGS).filter((p) => !w.placed[p]).map((p) => {
+      const P = FP_PLUGS[p];
+      return `<span class="fp-pick"><button type="button" class="fp-plug btn ${w.sel === p ? 'sel' : ''}" style="--c:${P.color}" data-act="fp:pick:${p}"><b>${P.label}</b>${pol(p)}</button>${P.led ? `<button type="button" class="fp-flip" data-act="fp:flip:${p}" title="Flip the plug">⇄</button>` : ''}</span>`;
+    }).join('');
+    const done = Object.keys(w.placed).length === 4;
+    return `<p class="lp-lead">🧷 <b>Front-panel header.</b> ${w.sel ? `Now click the pins for <b>${FP_PLUGS[w.sel].label}</b>.` : 'Pick a plug, then click its pins.'}</p>
+      <div class="fp-header">
+        <div class="fp-silk"><span>HD+</span><span>HD−</span><span>RS−</span><span>RS+</span><span>NC</span></div>
+        <div class="fp-grid">${slot('HDD')}${slot('RESET')}<span class="fp-cell" style="grid-row:1;grid-column:5"><i class="fp-pin"></i></span>${slot('PLED')}${slot('PWR')}<span class="fp-cell key" style="grid-row:2;grid-column:5" title="no pin (key)"></span></div>
+        <div class="fp-silk"><span>PL+</span><span>PL−</span><span>PW+</span><span>PW−</span><span></span></div>
+      </div>
+      <div class="fp-pool">${pool || '<span class="lp-note good">All four plugs are on the header.</span>'}</div>
+      <p class="lp-note">LED plugs have a <b>+</b> side (the coloured wire): <b>+</b> goes on the <b>+</b> pin. Switches work either way round. Click a plug on the header to pull it off again.</p>
+      <div class="lp-row"><button class="lp-btn accent" data-act="fp:done" ${done ? '' : 'disabled'}>✔ Done</button><button class="lp-btn ghost small" data-act="fp:help">🤝 Ask Sir Marco (−15)</button><button class="lp-btn ghost small" data-act="drop" style="margin-left:auto">Put it down</button></div>`;
   }
 
   /** Power-on self test: what a real board would do with this exact build. */
@@ -1398,6 +1562,15 @@ export class PcBuilder {
     if (!this.installed('ssd') || !this.plugged('sataData1') || !this.plugged('sataPower1')) notes.push('SSD (D:) not detected');
     if (!this.installed('hdd') || !this.plugged('sataData2') || !this.plugged('sataPower2')) notes.push('HDD (E:) not detected');
     if (this.open) notes.push('Side panel is off (close it for airflow & safety)');
+    if (st.fp.pledRev) notes.push('the case power LED stays dark (its + side is on PL−)');
+    if (st.fp.hddRev) notes.push('the drive-activity LED never blinks (its + side is on HD−)');
+    if (st.fp.PWR !== 'PWR') {
+      // it started from the reset button: works, but the power button still does not
+      this.lastNotes = notes;
+      this.say('It booted… from the **reset** button. That is not a fix: the **power** button still does nothing!');
+      this.afterChange();
+      return;
+    }
     this.lastNotes = notes;
     this.say(notes.length ? `It POSTs! 🎉 But AlorikaOS noticed: ${notes.join('; ')}.` : 'It POSTs! Listen to that beautiful single beep. Build complete! 🎉', 'pc_post');
     if (this.session && (this.session.phase === 'build' || this.session.phase === 'fault') && !this.session.done) this.completePhase(this.session.phase, notes);
@@ -1503,6 +1676,7 @@ export class PcBuilder {
   completePhase(phase, notes = []) {
     const s = this.session;
     s.done = true;
+    this.selectedInfo = null; // show the result card
     s.seconds = Math.round(this.time - s.start);
     const par = phase === 'teardown' ? 240 : phase === 'fault' ? 180 : 360;
     let score = 100 - s.mistakes * 10 - (s.hints || 0) * 15 - Math.max(0, (s.seconds - par) / 6) - notes.length * 4;
@@ -1593,7 +1767,7 @@ export class PcBuilder {
   /** Cyan rings: valid slots for a held part. */
   updateRings() {
     const held = this.held;
-    for (const px of this.slotProxies || []) px.visible = !!held && held !== 'display';
+    for (const px of this.slotProxies || []) px.visible = !!held && held !== 'display' && held !== 'fpanel';
     for (const [k, r] of Object.entries(this.rings)) {
       let on = false;
       if ((held === 'ram1' || held === 'ram2') && DIMM_U[k]) {
@@ -1795,6 +1969,7 @@ export class PcBuilder {
       return { title: `DIMM slot ${id}`, sub: this.held === 'ram1' || this.held === 'ram2' ? (['A2', 'B2'].includes(id) ? 'Recommended for 2 sticks: click to seat' : 'Works, but single channel') : 'DDR4 memory slot' };
     }
     if (kind === 'info') return { title: `${INFO[id].icon} ${INFO[id].name}`, sub: 'Click to learn about it' };
+    if (kind === 'resetbtn') return { title: 'Case reset button', sub: st.os === 'desktop' ? 'Restarts the PC (only for a frozen PC!)' : 'Only restarts a running PC… normally' };
     if (kind === 'power') return { title: 'Case power button', sub: st.os === 'desktop' ? 'PC is running' : !this.plugged('ac') ? (st.drained ? 'No power (AC unplugged)' : 'Press to drain leftover charge') : 'Press to power on' };
     if (kind === 'monitor') return { title: 'Lab monitor', sub: st.os === 'desktop' ? 'Click to shut down AlorikaOS' : 'Shows BIOS / errors / OS' };
     if (kind === 'esd') return { title: 'ESD wrist strap', sub: st.esd ? 'Wearing it ✓ (click to take off)' : 'Click to wear it before touching parts' };
@@ -1828,6 +2003,7 @@ export class PcBuilder {
       else if (rest.startsWith('slot:')) this.clickSlot(rest.slice(5));
       else if (rest.startsWith('info:')) this.showInfo('info', rest.slice(5));
       else if (rest === 'power') this.pressPower();
+      else if (rest === 'resetbtn') this.pressReset();
       else if (rest === 'esd') this.tab === 'inspect' ? this.showInfo('info', 'esd') : this.esdToggle();
       else if (rest === 'monitor') this.shutdown();
       else if (rest === 'paste') this.openPaste();
@@ -1910,6 +2086,7 @@ export class PcBuilder {
       this.updateRings();
       this.render();
     } else if (act.startsWith('port:')) this.clickPort(act.slice(5));
+    else if (act.startsWith('fp:')) this.fpAction(act.slice(3));
     else if (act.startsWith('paste:')) this.applyPaste(act.slice(6));
     else if (act === 'paste') this.openPaste();
     else if (act === 'shutdown') this.shutdown();
@@ -1961,7 +2138,8 @@ export class PcBuilder {
       c.tube.mesh.visible = true;
       c.head.visible = true;
     }
-    Object.assign(this.state, { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false });
+    Object.assign(this.state, { os: 'desktop', ac: true, esd: false, drained: false, paste: 'pea', cpuRot: 0, gpuSlot: 'PCIE1', display: 'gpu', ramSlots: { ram1: 'A2', ram2: 'B2' }, ramLoose: {}, m2Loose: false, fp: { ...FP_OK } });
+    this.fpWork = null;
     this.pasteBlob.scale.set(1, 1, 0.45);
     this.esdLed.set('amber');
     this.esdStrap.position.set(-0.33, TOP, 0.25);
@@ -1998,7 +2176,7 @@ export class PcBuilder {
       }
       body = this.demoHtml();
     }
-    else if (s && s.done) body = this.resultHtml();
+    else if (s && s.done && !this.selectedInfo) body = this.resultHtml(); // a label/part you clicked wins; Work tab returns here
     else if (this.pasteChoosing) body = this.pasteHtml();
     else if (this.held) body = this.heldHtml();
     else if (this.tab === 'inspect' || this.exploded) body = this.inspectHtml();
@@ -2049,6 +2227,7 @@ export class PcBuilder {
 
   heldHtml() {
     const h = this.held;
+    if (h === 'fpanel') return this.headerHtml();
     if (h === 'display') {
       return `<p class="lp-lead">🔌 <b>Holding the HDMI cable.</b> Which port?</p>
         <div class="pc-choice"><button class="lp-card pick" data-act="port:gpu"><b>🎮 Graphics card HDMI</b><small>Lower port, on the GPU bracket</small></button>
@@ -2142,15 +2321,23 @@ export class PcBuilder {
     this.group.visible = !this.ctx.state.started || zone === 'equipment' || zone === 'hallway' || this.active;
     if (!this.group.visible) return;
     const t = this.time;
-    if (this.badge.visible) this.badge.position.y = 1.62 + Math.sin(t * 2.2 + 1) * 0.03;
+    if (this.badge.visible) this.badge.position.y = 1.62 + (this.center.reduceMotion ? 0 : Math.sin(t * 2.2 + 1) * 0.03);
     // RGB cycling
     for (const m of this.rgbMats) m.color.setHSL((t * 0.08 + m.userData.phase) % 1, 0.9, 0.55);
     const running = this.state.os === 'desktop' || this.state.os === 'booting' || this.state.os === 'fault' || this.state.os === 'shutting';
     const fanSpeed = running ? 22 : t < (this.twitchUntil || 0) ? 7 : 0;
     for (const f of this.fans) f.blades.rotation.z += dt * fanSpeed;
+    if (this.iosProxy) this.iosProxy.visible = this.installed('ioshield') && !this.installed('mobo') && !this.exploded;
     if (this.coolFan && running && this.installed('cooler') && this.plugged('cpufan')) this.coolFan.rotation.z += dt * 30;
     if (running && this.installed('gpu') && this.plugged('pcie')) this.gpuFans.forEach((f) => (f.rotation.y += dt * 14));
-    this.powerRing.material.color.setHex(running ? 0x35e0ff : 0x0d2a33);
+    const fp = this.state.fp;
+    this.powerRing.material.color.setHex(running && !fp.pledRev ? 0x35e0ff : 0x0d2a33); // a reversed LED plug stays dark
+    const hddOn = running && this.plugged('fpanel') && !fp.hddRev;
+    if (hddOn !== this.hddLedOn) {
+      this.hddLedOn = hddOn;
+      this.hddLed.set(hddOn ? 'amber' : 'off', hddOn ? 'blink' : 'solid', 6);
+    }
+    this.hddLed.update(t);
     for (const r of Object.values(this.rings)) r.update(t);
     Object.values(this.debugLeds).forEach((l) => l.update(t));
     this.esdLed.update(t);

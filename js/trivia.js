@@ -6,6 +6,9 @@
  * 20 s each, streaks double your points, one "Ask Sir Marco" 50:50 lifeline, and a short "why"
  * after every answer — so even a wrong answer teaches something. The live question is also drawn
  * on the in-world TV (tv.js reads `trivia.view()`).
+ *
+ * Your own questions: add them to assets/trivia/custom-questions.json (see VIDEO.md). They join
+ * the bank (and Sir Marco's pop quizzes) on the next page load.
  */
 import { escapeHtml } from './stationKit.js';
 
@@ -70,6 +73,40 @@ const HOST = {
 };
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+const CUSTOM_URL = 'assets/trivia/custom-questions.json';
+let customLoad = null;
+
+/** One question from custom-questions.json, cleaned up (or null if it is not usable). */
+function cleanQuestion(raw) {
+  const text = (s, max) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
+  if (!raw || !Array.isArray(raw.a) || raw.a.length !== 4) return null;
+  const q = text(raw.q, 200);
+  const a = raw.a.map((x) => text(x, 90));
+  if (!q || a.some((x) => !x) || new Set(a).size !== 4) return null;
+  return { c: text(raw.c, 24) || 'Custom', q, a, why: text(raw.why, 240), custom: true };
+}
+
+/** Adds your own questions to the bank once per page load. Resolves to how many were added. */
+export function loadCustomQuestions() {
+  if (!customLoad) {
+    customLoad = fetch(CUSTOM_URL, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        let added = 0;
+        for (const raw of (data && Array.isArray(data.questions) ? data.questions : []).slice(0, 300)) {
+          const q = cleanQuestion(raw);
+          if (q && !BANK.some((b) => b.q === q.q)) {
+            BANK.push(q);
+            added++;
+          }
+        }
+        return added;
+      })
+      .catch(() => 0);
+  }
+  return customLoad;
+}
+
 function shuffle(a) {
   const r = [...a];
   for (let i = r.length - 1; i > 0; i--) {
@@ -86,6 +123,11 @@ export class TechTrivia {
     this.best = this.loadBest();
     this.el = null;
     this.lastTick = 0;
+    this.customCount = 0;
+    loadCustomQuestions().then((n) => {
+      this.customCount = n;
+      if (this.state === 'lobby') this.render();
+    });
   }
 
   loadBest() {
@@ -106,6 +148,11 @@ export class TechTrivia {
       if (act === 'start' || act === 'again') this.start();
       else if (act === 'next') this.next();
       else if (act === 'lifeline') this.lifeline();
+      else if (act === 'popquiz') {
+        const pq = this.ctx.training && this.ctx.training.popquiz;
+        if (pq) pq.setEnabled(!pq.enabled);
+        this.render();
+      }
       else if (/^\d$/.test(act)) this.answer(Number(act));
     });
     this.render();
@@ -246,6 +293,16 @@ export class TechTrivia {
     return { state: this.state, i: this.i, n: this.questions ? this.questions.length : PER_GAME, cur: this.cur, chosen: this.chosen, score: this.score, streak: this.streak, timeLeft: this.timeLeft, time: TIME, correct: this.correct, best: this.best };
   }
 
+  /** Lobby switch for Sir Marco's surprise pop quizzes (popquiz.js). */
+  popQuizRow() {
+    const pq = this.ctx.training && this.ctx.training.popquiz;
+    if (!pq) return '';
+    const s = pq.stats;
+    const record = s.asked ? ` · ${s.right}/${s.asked} right, best streak ${s.best}` : '';
+    return `<div class="tq-pq"><span>📞 Surprise pop quizzes while you work${record}</span>
+      <button type="button" class="tq-switch ${pq.enabled ? 'on' : ''}" data-tq="popquiz" aria-pressed="${pq.enabled}">${pq.enabled ? 'ON' : 'OFF'}</button></div>`;
+  }
+
   render() {
     const el = this.el;
     if (!el) return;
@@ -253,10 +310,11 @@ export class TechTrivia {
     if (s === 'lobby') {
       el.innerHTML = `<div class="tq tq-lobby">
         <div class="tq-logo">🎮 Alorika <b>Tech Trivia</b></div>
-        <p class="tq-sub">Hosted by Sir Marco · 10 questions · ${TIME} s each</p>
+        <p class="tq-sub">Hosted by Sir Marco · 10 questions · ${TIME} s each${this.customCount ? ` · includes <b>${this.customCount}</b> of your own` : ''}</p>
         <ul class="tq-rules"><li>⚡ Answer faster for bonus points</li><li>🔥 3 in a row = <b>double points</b></li><li>📞 One <b>Ask Sir Marco</b> 50:50 lifeline</li><li>💡 Every answer explains <i>why</i></li></ul>
         <div class="tq-best">${this.best.games ? `Best score <b>${this.best.score}</b> · best ${this.best.correct}/10 · ${this.best.games} game${this.best.games === 1 ? '' : 's'} played` : 'No games yet. Set the first high score!'}</div>
-        <button type="button" class="lp-btn accent tq-big" data-tq="start">▶ Start the quiz <kbd>Enter</kbd></button></div>`;
+        <button type="button" class="lp-btn accent tq-big" data-tq="start">▶ Start the quiz <kbd>Enter</kbd></button>
+        ${this.popQuizRow()}</div>`;
       return;
     }
     if (s === 'end') {
@@ -289,4 +347,6 @@ export class TechTrivia {
   }
 }
 
-export const TRIVIA_QUESTION_COUNT = BANK.length;
+export const TRIVIA_QUESTION_COUNT = BANK.length; // built-in questions (custom ones are added later)
+// shared with popquiz.js (Sir Marco's surprise one-question calls)
+export { BANK as TRIVIA_BANK, HOST as TRIVIA_HOST, shuffle };

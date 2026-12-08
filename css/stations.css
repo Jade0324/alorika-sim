@@ -367,3 +367,95 @@ body.lab-mode .marco-bubble { display: none; }
 .tq-end .lp-grade { margin: 0 auto 12px; }
 .tq-end h2 { margin: 0; font-size: 28px; }
 @media (max-width: 900px) { .tq-answers { grid-template-columns: 1fr; } .tvt-tabs { order: 3; } }
+
+/* ---------------- Sir Marco's pop quiz (popquiz.js), beside his call bubble ---------------- */
+.pq-card { position: fixed; left: 282px; bottom: 64px; width: 372px; z-index: 34; padding: 12px 14px; border-radius: 16px; background: linear-gradient(160deg, rgba(14, 24, 52, 0.95), rgba(9, 16, 36, 0.95)); border: 1px solid rgba(53, 224, 255, 0.28); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); color: #e8f0ff; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; opacity: 0; transform: translateY(14px) scale(0.97); transform-origin: bottom left; pointer-events: none; transition: opacity 0.22s, transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.2); }
+.pq-card.show { opacity: 1; transform: none; pointer-events: auto; }
+.pq-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.pq-cat { padding: 2px 8px; border-radius: 999px; background: rgba(255, 176, 32, 0.16); color: #ffc25a; font-weight: 800; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.pq-title { font-weight: 700; color: #9fd8ff; font-size: 12px; }
+.pq-streak { margin-left: auto; font-size: 12px; color: #ffb36b; font-weight: 700; white-space: nowrap; }
+.pq-off { flex: none; border: 0; background: rgba(255, 255, 255, 0.06); color: #c9d6f0; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+.pq-off:hover { background: rgba(255, 255, 255, 0.14); }
+.pq-q { font-weight: 700; font-size: 15px; color: #fff; margin: 2px 0 9px; }
+.pq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pq-opt { display: flex; align-items: center; gap: 7px; text-align: left; padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05); color: #e8f0ff; font: 600 12.5px/1.25 "Segoe UI", system-ui, sans-serif; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+.pq-opt:hover:not([disabled]) { background: rgba(53, 224, 255, 0.12); border-color: rgba(53, 224, 255, 0.45); }
+.pq-opt:active:not([disabled]) { transform: scale(0.98); }
+.pq-opt kbd { flex: none; display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); font: 800 11px/1 "Segoe UI", system-ui, sans-serif; color: #fff; }
+.pq-opt.right { background: rgba(46, 232, 122, 0.18); border-color: #2ee87a; }
+.pq-opt.wrong { background: rgba(255, 77, 77, 0.16); border-color: #ff5b5b; }
+.pq-opt.dim { opacity: 0.45; }
+.pq-opt[disabled] { cursor: default; }
+.pq-bar { margin-top: 9px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pq-bar i { display: block; height: 100%; background: linear-gradient(90deg, #35e0ff, #2f6bff); transform-origin: left; }
+.pq-bar.hurry i { background: linear-gradient(90deg, #ffb020, #ff5b5b); }
+.pq-foot { margin-top: 6px; font-size: 11px; color: #8ea3c9; }
+.pq-foot kbd { padding: 0 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); color: #fff; font: 700 10.5px/1.5 "Segoe UI", system-ui, sans-serif; }
+.pq-why { margin-top: 9px; padding: 7px 9px; border-radius: 9px; font-size: 12px; }
+.pq-why.ok { background: rgba(46, 232, 122, 0.12); color: #b9f5d2; }
+.pq-why.no { background: rgba(255, 176, 32, 0.12); color: #ffe0a6; }
+body.lab-mode .pq-card { display: none; }
+@media (max-width: 760px) { .pq-card { left: 12px; right: 12px; width: auto; bottom: 232px; } }
+/* touch screens: Gemini's thumbstick lives in the bottom-left corner, so lift the call UI above it */
+@media (pointer: coarse) { .marco-bubble { bottom: 160px; } .pq-card { bottom: 160px; } }
+@media (pointer: coarse) and (max-width: 760px) { .pq-card { bottom: 330px; } }
+@media (prefers-reduced-motion: reduce) { .pq-card, .marco-bubble { transition: opacity 0.2s; transform: none; } }
+
+/* Tech Trivia lobby: pop quiz on/off */
+.tq-pq { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; font-size: 13px; color: #c3d0ee; }
+.tq-switch { min-width: 54px; padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #9fb0d0; font: 800 11.5px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+.tq-switch.on { background: linear-gradient(135deg, #12b886, #2ee87a); color: #052a18; border-color: transparent; }
+/* the corner call bubble is narrow: name + timer only; achievement popups slide in above it */
+.marco-bubble .vc-role { display: none; }
+body:has(.marco-bubble.show) .ach-popup { bottom: 272px; }
+@media (pointer: coarse) { body:has(.marco-bubble.show) .ach-popup { bottom: 368px; } }
+/* Settings → Reduce Motion: fade instead of slide/bounce for Claude's pop-ups */
+body.reduce-motion .pq-card, body.reduce-motion .marco-bubble, body.reduce-motion .ach-popup { transition: opacity 0.2s; transform: none; }
+body.reduce-motion .ach-popup:not(.show) { opacity: 0; }
+body.reduce-motion .cr-slot.target, body.reduce-motion .station-badge { animation: none; }
+
+/* ---------------- PC Lab: front-panel header mini-puzzle ---------------- */
+.fp-header { margin: 10px 0 8px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(160deg, #10301f, #0b2318); border: 1px solid rgba(80, 220, 150, 0.25); box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.4); }
+.fp-silk { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font: 700 11px/1.6 Consolas, "Courier New", monospace; color: #d9f5e6; letter-spacing: 0.04em; opacity: 0.9; }
+.fp-grid { display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: 46px 46px; gap: 6px; margin: 4px 0; }
+.fp-cell { display: flex; align-items: center; justify-content: center; }
+.fp-cell.key { border: 1px dashed rgba(217, 245, 230, 0.25); border-radius: 6px; }
+.fp-pin { display: inline-block; width: 10px; height: 10px; margin: 0 9px; border-radius: 2px; background: linear-gradient(135deg, #f4d47a, #b8902e); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35); }
+.fp-slot { display: flex; align-items: center; justify-content: space-around; border-radius: 8px; border: 1px dashed rgba(217, 245, 230, 0.28); background: rgba(0, 0, 0, 0.18); cursor: pointer; padding: 0; transition: background 0.15s, border-color 0.15s; }
+.fp-slot:hover { background: rgba(53, 224, 255, 0.1); border-color: rgba(53, 224, 255, 0.6); }
+.fp-slot.target { border-color: #35e0ff; animation: crTarget 1s ease-in-out infinite; }
+.fp-slot.filled { border-style: solid; border-color: transparent; background: transparent; }
+.fp-plug { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 4px 6px; border-radius: 7px; background: #15181d; border: 2px solid var(--c, #ccc); color: #fff; font: 800 11px/1.1 "Segoe UI", system-ui, sans-serif; box-shadow: inset 0 -3px 0 rgba(255, 255, 255, 0.06); }
+.fp-plug b { white-space: nowrap; }
+.fp-pol { font-style: normal; font: 800 11px/1 Consolas, monospace; color: var(--c, #ccc); padding: 2px 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.07); }
+.fp-pool { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.fp-pick { display: inline-flex; gap: 3px; }
+.fp-plug.btn { width: auto; height: 34px; cursor: pointer; }
+.fp-plug.btn:hover { filter: brightness(1.15); }
+.fp-plug.btn.sel { box-shadow: 0 0 0 3px #ff7a00, inset 0 -3px 0 rgba(255, 255, 255, 0.06); }
+.fp-flip { width: 28px; height: 34px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #fff; cursor: pointer; font-size: 14px; }
+.fp-flip:hover { background: rgba(255, 255, 255, 0.14); }
+body.reduce-motion .fp-slot.target { animation: none; }
+
+/* in a lab, achievement pop-ups rise + fade beside the coaching panel instead of sliding across it */
+body.lab-mode .ach-popup { transform: translateY(24px); opacity: 0; transition: transform 0.35s ease, opacity 0.25s; }
+body.lab-mode .ach-popup.show { transform: none; opacity: 1; }
+
+/* ---------------- OJT certificate (certificate.js) ---------------- */
+#cert-modal { z-index: 82; }
+.cert-card { width: min(1000px, 94vw); max-height: 94vh; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: linear-gradient(180deg, rgba(14, 24, 48, 0.98), rgba(6, 12, 26, 0.98)); border: 1px solid rgba(255, 191, 64, 0.35); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); color: #e9efff; font-family: "Segoe UI", Arial, sans-serif; transform: translateY(16px) scale(0.98); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.1); }
+.modal.show .cert-card { transform: none; }
+.cert-head { display: flex; flex-direction: column; gap: 2px; }
+.cert-head b { font-size: 18px; }
+.cert-head span { font-size: 13px; color: #9fb0d0; }
+.cert-img { min-height: 0; display: grid; place-items: center; }
+.cert-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 70vh; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.cert-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.ach-cert { display: block; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255, 191, 64, 0.5); background: linear-gradient(135deg, rgba(255, 176, 32, 0.18), rgba(255, 122, 0, 0.12)); color: #ffd98a; font: 700 14px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.ach-cert:hover { background: linear-gradient(135deg, rgba(255, 176, 32, 0.3), rgba(255, 122, 0, 0.2)); }
+body.reduce-motion .cert-card { transition: none; transform: none; }
+
+/* perf.js "lite UI" step: when the game is still slow at 1× resolution, drop the frosted-glass blur
+   (each blurred panel is re-blurred over the 3D canvas every frame) */
+body.perf-lite * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

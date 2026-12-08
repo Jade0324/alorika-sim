@@ -12,13 +12,13 @@ import { V, sphere, cyl, mats, std, register, hitProxy, mergeStatic, keep, ease 
 const STORE = 'alorika_sim_ducks';
 // x / z in world metres; y is found by raycasting down onto the real surface
 const SPOTS = [
-  { x: -0.16, z: -4.95, yaw: -1.4, where: 'on top of Alorika TV', quote: 'Quack. Have you tried turning it off and on again?' },
-  { x: -6.54, z: -11.32, yaw: 0.6, where: 'on the lounge sofa', quote: 'Quack. It is always DNS. Always.' },
-  { x: -2.05, z: 1.55, yaw: 2.6, where: 'on the hallway bench', quote: 'Quack. Did you check Layer 1? Is it plugged in?' },
-  { x: 7.08, z: -10.78, yaw: 3.3, where: 'on top of a server cabinet', quote: 'Quack. I have been guarding this rack since 2019.' },
-  { x: 3.06, z: -2.42, yaw: 0.2, where: 'on the training PC', quote: 'Quack. Pea-sized dot of thermal paste. Not a smiley face.' },
-  { x: -7.72, z: 6.82, yaw: 1.9, where: 'on Rhea’s desk', quote: 'Quack. Orange-white, orange, green-white, blue…' },
-  { x: 8.48, z: 6.8, yaw: -2.2, where: 'on Leo’s desk', quote: 'Quack. The cloud is just someone else’s computer.' }
+  { x: -0.16, z: -4.95, yaw: -1.4, where: 'on top of Alorika TV', quote: 'Quack. Have you tried turning it off and on again?', hint: 'one is watching this very TV… from above' },
+  { x: -6.54, z: -11.32, yaw: 0.6, where: 'on the lounge sofa', quote: 'Quack. It is always DNS. Always.', hint: 'one is napping in the IT Hub lounge' },
+  { x: -2.05, z: 1.55, yaw: 2.6, where: 'on the hallway bench', quote: 'Quack. Did you check Layer 1? Is it plugged in?', hint: 'one is waiting on a bench in the hallway' },
+  { x: 7.08, z: -10.78, yaw: 3.3, where: 'on top of a server cabinet', quote: 'Quack. I have been guarding this rack since 2019.', hint: 'one is guarding the server racks, up high' },
+  { x: 3.06, z: -2.42, yaw: 0.2, where: 'on the training PC', quote: 'Quack. Pea-sized dot of thermal paste. Not a smiley face.', hint: 'one likes the warm top of the training PC' },
+  { x: -7.72, z: 6.82, yaw: 1.9, where: 'on Rhea’s desk', quote: 'Quack. Orange-white, orange, green-white, blue…', hint: 'one is helping Rhea with her tickets' },
+  { x: 8.48, z: 6.8, yaw: -2.2, where: 'on Leo’s desk', quote: 'Quack. The cloud is just someone else’s computer.', hint: 'Leo has a new yellow desk buddy' }
 ];
 
 function loadFound() {
@@ -64,6 +64,7 @@ export class RubberDucks {
   surfaceY(x, z) {
     const rc = new THREE.Raycaster(V(x, 2.95, z), V(0, -1, 0), 0, 3.2);
     rc.camera = this.ctx.camera; // sprites need a camera to raycast against
+    rc.layers.enableAll(); // zone culling (perf.js) parks far rooms on layer 1: still count their furniture
     const n = new THREE.Vector3();
     const nm = new THREE.Matrix3();
     let hits = [];
@@ -106,6 +107,13 @@ export class RubberDucks {
     });
   }
 
+  /** A riddle about one duck you have not found yet (null once all are found). Used by the TV ticker. */
+  hint() {
+    const left = this.ducks.filter((d) => !d.taken);
+    if (!left.length) return null;
+    return left[this.found.size % left.length].spot.hint; // stable until the next duck is found
+  }
+
   quack() {
     const a = this.ctx.audio;
     if (!a || !a.ctx || typeof a.tone !== 'function') return;
@@ -143,6 +151,7 @@ export class RubberDucks {
   update(dt) {
     this.time += dt;
     // a tiny idle wobble on the ducks that are still waiting to be found
+    if (this.center.reduceMotion) return;
     for (const d of this.ducks) {
       if (d.taken || !d.g.visible) continue;
       d.g.rotation.z = Math.sin(this.time * 1.7 + d.spot.x) * 0.05;

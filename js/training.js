@@ -4,6 +4,9 @@
  *   • RJ45 Crimping Station (Equipment Room)   → js/crimper.js
  *   • PC Parts Lab (Equipment Room)            → js/pcBuilder.js
  *   • Sir Marco video call (shared)            → js/videoCall.js
+ *   • Tech Trivia (TV) + pop quizzes            → js/trivia.js, js/popquiz.js
+ *   • Rubber-duck hunt, zone culling            → js/ducks.js, js/perf.js
+ *   • OJT Wall of Fame (IT Hub), certificate    → js/fame.js, js/certificate.js
  *
  * main.js only needs:  ctx.training = new TrainingCenter(ctx);
  *                      ctx.training.update(dt, t);   (in the loop)
@@ -19,7 +22,10 @@ const STATIONS = [
   { key: 'tv', path: './tv.js', name: 'AlorikaTV' },
   { key: 'crimper', path: './crimper.js', name: 'CrimpStation' },
   { key: 'pc', path: './pcBuilder.js', name: 'PcBuilder' },
-  { key: 'ducks', path: './ducks.js', name: 'RubberDucks' }
+  { key: 'ducks', path: './ducks.js', name: 'RubberDucks' },
+  { key: 'popquiz', path: './popquiz.js', name: 'PopQuiz' },
+  { key: 'fame', path: './fame.js', name: 'WallOfFame' },
+  { key: 'certificate', path: './certificate.js', name: 'Certificate' }
 ];
 
 export class TrainingCenter {
@@ -32,7 +38,14 @@ export class TrainingCenter {
     injectCss('css/stations.css');
     this.call = new VideoCall(ctx);
     this.setupRemoteCall();
-    for (const prefix of ['tv:', 'crimp:', 'pcbuild:', 'duck:']) installDescriber(ctx, prefix);
+    // Settings → Reduce Motion (Gemini's settings.js): no bobbing badges / wobbling ducks / sliding pop-ups
+    this.reduceMotion = !!(ctx.settings && ctx.settings.values && ctx.settings.values.reduceMotion);
+    document.body.classList.toggle('reduce-motion', this.reduceMotion);
+    ctx.bus.on('settings:changed', (s) => {
+      this.reduceMotion = !!(s && s.reduceMotion);
+      document.body.classList.toggle('reduce-motion', this.reduceMotion);
+    });
+    for (const prefix of ['tv:', 'crimp:', 'pcbuild:', 'duck:', 'fame:']) installDescriber(ctx, prefix);
     this.ready = Promise.all(STATIONS.map((s) => this.load(s)));
     // zone culling + perf overlay (optional module: if it fails, nothing else is affected)
     import('./perf.js')
@@ -63,7 +76,7 @@ export class TrainingCenter {
       this.bubble.classList.add('show');
     });
     ctx.bus.on('voice:end', ({ speaker }) => {
-      if (speaker !== 'marco') return;
+      if (speaker !== 'marco' || this.bubbleHold) return; // a pop quiz keeps the call open
       clearTimeout(this.bubbleTimer);
       this.bubbleTimer = setTimeout(() => {
         this.bubble.classList.remove('show');

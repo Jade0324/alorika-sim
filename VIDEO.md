@@ -104,3 +104,26 @@ theater mode.
 | Theater mode shows a black screen | The browser cannot play that codec. Re-export as H.264 MP4. |
 | No sound from the TV | Click the TV and check 🔊 *TV sound on*. Also check the game's mute button (M). |
 | `git push` fails on a video | The file is over 100 MB: compress it, or keep videos out of Git (for example, upload them to the school server). |
+
+## 6. Quiz your classmates on your videos (Tech Trivia)
+
+After people watch your tutorials, test them. Your own questions join **Tech Trivia** on Alorika TV and Sir Marco's surprise **pop quizzes**.
+
+Open `assets/trivia/custom-questions.json` and add questions to the `questions` list:
+
+```json
+{
+  "questions": [
+    {
+      "c": "My Tutorial",
+      "q": "In my crimping video, how much jacket do we strip first?",
+      "a": ["About 2.5 cm", "About 1 mm", "About 10 cm", "All of it"],
+      "why": "Enough to untwist and sort the wires; we trim them to about 13 mm afterwards."
+    }
+  ]
+}
+```
+
+- `a` needs **exactly four different answers**, and the **first one is the correct one**. The game shuffles them.
+- `c` is the category chip shown above the question (up to 24 characters). `why` appears after the player answers, so a wrong answer still teaches something.
+- Reload the page. The Tech Trivia lobby says *"includes N of your own"* when they loaded. A question with a mistake (for example, three answers) is skipped instead of breaking the game.

@@ -12,7 +12,8 @@ import { richText } from './stationKit.js';
 export class VideoCall {
   constructor(ctx) {
     this.ctx = ctx;
-    this.camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.05, 40);
+    // far = 12 m: the "webcam" only needs Marco and the IT Hub behind him; the other rooms are frustum-culled
+    this.camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.05, 12);
     this.camera.layers.enableAll(); // Marco's room may be zone-culled for the main camera (perf.js)
     this.active = false;
     this.connected = false;
@@ -155,7 +156,7 @@ export class VideoCall {
     this.camera.updateProjectionMatrix();
 
     const r = this.ctx.renderer;
-    // The webcam picture is rendered into a small HDR target at ~24 fps (a real call's frame rate),
+    // The webcam picture is rendered into a small HDR target at ~15 fps (a typical call's frame rate),
     // then blitted into the panel every frame with one textured quad: cheap even on integrated GPUs.
     const w = Math.max(16, Math.round(rect.width));
     const h = Math.max(16, Math.round(rect.height));
@@ -171,7 +172,7 @@ export class VideoCall {
       this.lastShot = -1;
     }
     const now = performance.now() / 1000;
-    if (this.lastShot < 0 || now - this.lastShot > 1 / 24) {
+    if (this.lastShot < 0 || now - this.lastShot > 1 / 15) {
       this.lastShot = now;
       const prev = r.getRenderTarget();
       r.setRenderTarget(this.rt);

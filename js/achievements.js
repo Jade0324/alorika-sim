@@ -29,7 +29,8 @@ const LIST = [
   { id: 'shield', icon: '🛡️', title: 'The I/O Shield Club', desc: 'Forget the I/O shield. Everybody does, once.' },
   { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Marco sabotaged (Fault Hunt).' },
   { id: 'ducks', icon: '🦆', title: 'Rubber Duck Debugger', desc: 'Find all 7 rubber ducks hidden around the office.' },
-  { id: 'trivia', icon: '🎓', title: 'Know-It-All', desc: 'Get 8 or more right in Tech Trivia on Alorika TV.' }
+  { id: 'trivia', icon: '🎓', title: 'Know-It-All', desc: 'Get 8 or more right in Tech Trivia on Alorika TV.' },
+  { id: 'popquiz', icon: '📞', title: 'Pop Quiz Hotshot', desc: 'Answer 3 of Sir Marco’s surprise pop quizzes in a row.' }
 ];
 
 export class Achievements {
@@ -78,6 +79,12 @@ export class Achievements {
     this.panel = document.createElement('div');
     this.panel.className = 'ach-panel';
     document.body.appendChild(this.panel);
+    this.panel.addEventListener('click', (e) => {
+      const cert = this.ctx.training && this.ctx.training.certificate;
+      if (!e.target.closest('[data-cert-open]') || !cert) return;
+      this.togglePanel();
+      cert.open();
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyJ' || e.target instanceof HTMLInputElement || !this.ctx.state.started) return;
@@ -131,6 +138,9 @@ export class Achievements {
     bus.on('training:duck', ({ found, total } = {}) => {
       if (found >= total) this.unlock('ducks');
     });
+    bus.on('training:popquiz', ({ streak } = {}) => {
+      if (streak >= 3) this.unlock('popquiz');
+    });
     bus.on('training:trivia', ({ correct } = {}) => {
       if (correct >= 8) this.unlock('trivia');
     });
@@ -142,6 +152,7 @@ export class Achievements {
     if (!a) return;
     this.unlocked.add(id);
     this.save();
+    this.ctx.bus.emit('achievement:unlocked', { id, icon: a.icon, title: a.title, count: this.unlocked.size, total: LIST.length });
     this.queue.push(a);
     if (!this.showing) this.showNext();
   }
@@ -171,7 +182,9 @@ export class Achievements {
         LIST.map((a) => {
           const got = this.unlocked.has(a.id);
           return `<div class="ach-row ${got ? 'got' : ''}"><span class="ach-row-icon">${got ? a.icon : '🔒'}</span><span><b>${a.title}</b><small>${a.desc}</small></span></div>`;
-        }).join('') + '<p class="ach-hint">Press <kbd>J</kbd> to close</p>';
+        }).join('') +
+        (this.ctx.training && this.ctx.training.certificate ? '<button type="button" class="ach-cert" data-cert-open>📜 Get my OJT certificate (PNG)</button>' : '') +
+        '<p class="ach-hint">Press <kbd>J</kbd> to close</p>';
     }
     this.panel.classList.toggle('show', open);
   }

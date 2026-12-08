@@ -106,9 +106,15 @@ alorika-sim/
 │   ├── audio.js          Web Audio sound effects + zone footsteps + ambience
 │   ├── api.js            fetch calls to the PHP API + localStorage fallback
 │   ├── voice.js          NPC voice lines: spatial audio, captions, talking mouths
-│   ├── achievements.js   20 unlockables (J)
+│   ├── achievements.js   23 unlockables (J)
 │   ├── training.js       Training Center entry (loads the stations below)
 │   ├── tv.js             Alorika TV: showreel, video playlist, theater mode
+│   ├── trivia.js         Tech Trivia quiz show (TV theater tab), 40 questions
+│   ├── popquiz.js        Sir Marco's surprise one-question pop quizzes
+│   ├── ducks.js          the rubber-duck hunt (7 hidden ducks)
+│   ├── fame.js           OJT Wall of Fame (IT Hub): your achievements as plaques
+│   ├── certificate.js    your OJT certificate as a downloadable PNG
+│   ├── perf.js           zone culling + FPS / draw-call overlay (` key)
 │   ├── crimper.js        RJ45 Crimping Station + cable tester
 │   ├── pcBuilder.js      PC Parts Lab: teardown, rebuild, POST, exploded view
 │   ├── videoCall.js      Sir Marco's live video call window
@@ -130,6 +136,12 @@ alorika-sim/
 
 Static geometry is merged by material at load, all office LEDs & glows render in **2 batched draw calls** (`InstancedMesh` + `Points`), celebration confetti uses 1 `InstancedMesh`, off-room monitor canvases are zone-culled, and `interactions.js` uses two-phase targeted raycasting. A lightweight Service Worker (`sw.js`) caches pinned Three.js modules, textures, and voices for fast repeat loads and offline classroom demos.
 
+**Zone + doorway culling** (`js/perf.js`): a room is drawn only if you are in it or can see into it through a doorway that is actually on screen, using render layers only, so no game logic changes. Looking at Alorika TV in the IT Hub drops from about 266 to 56 draw calls.
+
+**Adaptive resolution** (`js/perf.js`): the game measures its own frame time. When it runs below ~46 fps it lowers the render resolution step by step (from the *Settings → quality* level down to 0.75×), and at 1× or below it also turns off the frosted-glass blur behind the HUD panels; with steady 60 fps it steps back up. Opt out with `localStorage.alorika_sim_drs = '0'`. The TV showreel and Sir Marco's video call render at 15 fps, and the call's camera only sees the IT Hub.
+
+Press the backquote key (`) or use *Settings → FPS overlay* to see FPS, draw calls, the current resolution step and which rooms are drawn; Shift + backquote turns culling off for comparison.
+
 ---
 
 ## Training Center
@@ -140,9 +152,17 @@ Three hands-on extras you can use any time, outside the ticket queue:
 |---|---|
 | **Alorika TV** (IT Hub, east wall) | A wall-mounted TV with an animated company showreel: live IT Hub stats, the team, tech tips, a news ticker. It also plays **your own video tutorials**: drop MP4s in `assets/videos/` (see [VIDEO.md](VIDEO.md)). Click it for **theater mode**. |
 | **RJ45 Crimping Station** (Equipment Room, under the T568B poster) | Make a real Cat6 patch cable: cut, strip, untwist, sort the 8 wires (T568B, or T568A for a crossover), trim, insert, crimp both ends, then prove it on the cable tester. The tester catches opens, reversed ends, miswires and **split pairs**. Modes: *Watch Sir Marco*, *Practice*, *Challenge*. Your finished cables pile up in the spares crate. |
-| **PC Parts Lab** (Equipment Room, south wall) | A training PC with a glass side panel: **inspect** every part, **tear it down** in a safe order (shut down, unplug, drain, ESD strap, panel, cables before parts), **rebuild** it (I/O shield first, CPU triangle, thermal paste, RAM in A2 + B2, GPU in the top x16 slot + PCIe power), then press power. Debug LEDs, BIOS beeps and the OS show exactly what works. Includes an **exploded view**, a *Watch Sir Marco* demo and **🕵️ Fault Hunt**: Marco secretly breaks something (a loose RAM stick, a missing power cable, the monitor in the wrong port…) and you diagnose it from the symptoms. |
+| **PC Parts Lab** (Equipment Room, south wall) | A training PC with a glass side panel: **inspect** every part, **tear it down** in a safe order (shut down, unplug, drain, ESD strap, panel, cables before parts), **rebuild** it (I/O shield first, CPU triangle, thermal paste, RAM in A2 + B2, GPU in the top x16 slot + PCIe power, then the fiddly **front-panel header**: put the POWER SW, RESET SW, HDD LED and POWER LED plugs on the right pins, LEDs + to +), then press power. Debug LEDs, BIOS beeps and the OS show exactly what works. Includes an **exploded view**, a *Watch Sir Marco* demo and **🕵️ Fault Hunt**: Marco secretly breaks something (a loose RAM stick, a missing power cable, the monitor in the wrong port, swapped power/reset plugs…) and you diagnose it from the symptoms. |
 
-At the stations, **Sir Marco joins on a live video call**: you see the real 3D Marco at his desk, talking to you.
+At the stations, **Sir Marco joins on a live video call**: you see the real 3D Marco at his desk, talking to you. When he talks to you from another room, his face pops up in a small call bubble.
+
+**Just for fun (and a bit of studying):**
+
+- **🎮 Tech Trivia**: open Alorika TV (theater mode) → *Tech Trivia*. Ten questions from a 40-question bank (cabling, hardware, networking, support, Alorika), a timer, streak bonuses, a 50:50 "Ask Sir Marco" lifeline, and a short *why* after every answer. The wall TV shows the quiz live.
+- **📞 Pop quizzes**: every few minutes of free roaming, Sir Marco calls with one quick question. Answer with **1-4** within 15 seconds. He never calls while you are at a station, in a menu or on the phone. Turn them off with 🔕 on the card, and back on in the Tech Trivia lobby.
+- **🦆 Rubber-duck hunt**: seven rubber ducks are hidden around the office (rubber-duck debugging!). Each one quacks a piece of IT wisdom. Find all seven.
+- **🏆 Wall of Fame**: the IT Hub's south-west wall shows every achievement as a plaque (gold once you earn it) and your lab record. Click it to see how to unlock the rest. Find all seven ducks and a golden duck appears on top.
+- **📜 OJT certificate**: press **J** → *Get my OJT certificate* for a printable PNG with your name, tickets, achievements and lab records, signed by Sir Marco. (It says it comes from a training game.)
 
 | Station key | Does |
 |---|---|
@@ -154,7 +174,7 @@ At the stations, **Sir Marco joins on a live video call**: you see the real 3D M
 
 Sir Marco, the employees, the call-centre agents and the PA system talk. There are 57 short, funny voice lines, generated with ElevenLabs and shipped as MP3 files in `assets/voice/`. They come from the speaker's position in 3D and show captions or speech bubbles, and the NPCs' mouths move as they talk. **No API key is needed to play.** Toggle the voices with the speech-bubble button (top-right) or **N**. See [VOICE.md](VOICE.md) to add lines.
 
-**Achievements:** press **J** to see twenty light-hearted unlockables, such as *Flawless*, *Speedrunner*, *Cable Guy*, *It POSTs!*, *Fault Finder* and *Thermal Paste Artist*. They are saved in your browser.
+**Achievements:** press **J** to see twenty-three light-hearted unlockables, such as *Flawless*, *Speedrunner*, *Cable Guy*, *It POSTs!*, *Fault Finder*, *Rubber Duck Debugger* and *Pop Quiz Hotshot*. They are saved in your browser.
 
 ## More docs
 

@@ -1,54 +1,43 @@
 # Roadmap: what to build next
 
-Written December 2026 to hand off the next round of work. **Read `COLLAB.md` first** if two agents are working at once.
+Updated 3 December 2026 (after round 4) to hand off the next round of work. **Read `COLLAB.md` first** if two agents are working at once.
 
 ## Where things stand
 
 - **Base game:** a 3D office, tickets #101–#105, three modes (Guided, Pro, Live Shift), a phone HUD, scoring and a MySQL leaderboard with a localStorage fallback.
-- **Gemini's milestones:** game modes, quick-reply chat, cable tester, tickets #104/#105, PBR lighting and textures, settings (volume channels, colour-blind LEDs, quality), compass, combo, resume shift, fast-travel POIs for the stations.
-- **Claude's milestones:** 57 ElevenLabs voice lines with spatial audio and talking/blinking NPC faces (`VOICE.md`), 19 achievements, and the **Training Center**: Alorika TV with a live showreel and your own video tutorials (`VIDEO.md`), the RJ45 Crimping Station, the PC Parts Lab, and Sir Marco's live 3D video call.
+- **Gemini's milestones:** game modes, quick-reply chat, cable tester, tickets #104/#105, PBR lighting and textures, Settings (volume channels, colour-blind LEDs, quality, Reduce Motion, FPS overlay), compass, combo, resume shift, fast-travel POIs, `InstancedMesh` LEDs and confetti, two-phase raycasting, touch thumbstick + gamepad + wake lock, an offline service worker, Live Shift chaos events (brownout, printer jam, CRAC overheat), customer mood, the Training Labs leaderboard, the #102 handmade-cable payoff and the notice corkboard.
+- **Claude's milestones:** 57 ElevenLabs voice lines with spatial audio and talking/blinking NPC faces (`VOICE.md`), 23 achievements, and the **Training Center**: Alorika TV (showreel, your own video tutorials with captions, **Tech Trivia**), the RJ45 Crimping Station, the PC Parts Lab (teardown, rebuild, POST, exploded view, Fault Hunt), Sir Marco's live 3D video call and his corner call bubble, **pop quizzes**, the **rubber-duck hunt**, the **Wall of Fame**, and **zone culling** with an FPS / draw-call overlay.
+
+### Done since the first roadmap
+
+Settings panel · touch controls · resume shift · service worker · `InstancedMesh` LEDs · chaos events · combo · customer mood · lab-time leaderboard · handmade cables in #102 (Gemini) · achievements on the final card · PC Lab Fault Hunt · Tech Trivia · pop quizzes · rubber ducks · Wall of Fame · your own trivia questions · front-panel header puzzle + reset button + "swapped plugs" fault · zone culling · click audit of every station part (Claude).
 
 ---
 
-## 1. Quick wins (no new APIs)
+## 1. Next up (no new APIs)
 
 | Idea | Why | Where |
 |---|---|---|
-| **Settings panel** (volume per channel, caption size, mouse sensitivity, colour-blind LED mode) | Accessibility, and LED colours (red/green) are the whole gameplay signal | new `js/settings.js` + small hook in `main.js` |
-| **Vendor Three.js locally** (`js/vendor/three.module.js`) and add a service worker | Runs offline in a classroom with no internet; first load gets faster | `index.html` import map |
-| **Touch controls** (virtual joystick + tap to interact) | Playable on phones and tablets | new `js/touch.js` |
-| **Resume shift** (save ticket progress to localStorage) | Refreshing the page no longer wipes a run | `tickets.js` |
-| ~~**Achievements**~~ **Done:** 10 unlockables in `js/achievements.js` (press **J**). Next: show them on the final card and add achievements per ticket | Replay value | `js/achievements.js` |
-| **InstancedMesh for LEDs and glows** | ~80 LED meshes become 2 draw calls | `rooms.js` |
-| **Pause timers on `visibilitychange`** | Fair timing if the player switches tabs | `tickets.js` |
-
-### Training Center next steps
-
-| Idea | Why | Where |
-|---|---|---|
-| **Record the real tutorials** (crimping, PC teardown, ticket walkthroughs) and drop them in `assets/videos/` | The subject requirement: your own voices and faces. The TV and theater mode are ready | `VIDEO.md`, `tools/build_playlist.php` |
-| **Use your handmade cables in ticket #102** | A cable you crimped (and tested!) replaces the shelf Cat6. A failed one gets caught by the cable tester. Great story | `tickets.js` (Gemini) + `ctx.training.crimper.stats` |
-| **PC Lab "fault hunt" mode** | Marco secretly unplugs one thing (EPS, RAM, PCIe power); you diagnose from the debug LEDs / beeps / screen | `pcBuilder.js` (the POST logic already reports every fault) |
-| **Front-panel header mini-puzzle** | The classic: which pins are PWR_SW? | `pcBuilder.js` |
-| **Leaderboard for lab times** | Best crimp time / fastest clean build | `api/` (Gemini) + `training:*` events |
-| **Marco walks over** to the bench for demos | More alive than a video call | needs NPC path-walking in `rooms.js` |
-| **InstancedMesh LEDs** | The equipment room draws ~400 calls, mostly LED sphere + glow pairs | `rooms.js` (Gemini), see `COLLAB.md` |
+| **Record the real tutorials** (crimping, PC teardown, ticket walkthroughs) and drop them in `assets/videos/` with `.vtt` captions | The subject requirement: your own voices and faces. The TV, captions and theater mode are ready | `VIDEO.md`, `tools/build_playlist.php` |
+| **Your own trivia questions** | Quiz classmates on your own tutorials | `assets/trivia/custom-questions.json` (see `VIDEO.md`) |
+| **Voice the pop quiz** | Two Marco lines are already scripted (`pq_ring`, `pq_late`, about 30 credits). They play automatically once the MP3s exist | `php tools/generate_voices.php --only=pq_ring,pq_late --cost-per-char=0.5 --reserve=60` |
+| **Marco walks over** to the bench for demos | More alive than a video call | needs NPC path-walking in `rooms.js` (Gemini) |
+| **Vendor Three.js locally** (`js/vendor/`) | The service worker caches the CDN copy after the first visit, but a first-ever offline load still fails | `index.html` import map (Gemini) |
+| **Pause timers on `visibilitychange`** | Fair timing if the player switches tabs | `tickets.js` (Gemini) |
 
 ## 2. Gameplay and fun
 
-- **Office chaos events** (random, short, optional): printer jam ("PC LOAD LETTER?!"), a brownout where the lights flicker and a UPS beeps, a "Floor Manager walkthrough" where you must look busy, or a microwave-fish smell alarm (the PA joke pays off).
 - **Silly ticket variants** to mix into Shift Mode: "mouse is upside down", "keyboard full of chicharon crumbs", "monitor is set to Arabic", "caps lock is a virus" (an agent already jokes about it).
-- **Combo / streak multiplier:** consecutive correct actions within N seconds raise a multiplier, and a mistake resets it. Show it as a small HUD flame.
-- **Customer satisfaction meter per employee:** Jessa's patience drains while her ticket waits. She changes from a happy idle to tapping her foot to arms crossed, with voiced barks at thresholds.
 - **Photo mode / end-of-shift polaroid** of the player's best fix, for the final card.
-- **Sir Marco's coffee economy:** coffee gives a sprint buff, but three coffees make the camera jitter. Marco already has a line for it.
 - **Day 2 / Day 3** campaign with new rooms (printer area, training room) unlocked by grade.
+- **"Floor Manager walkthrough"** chaos event: look busy (stand at a station) until the manager leaves.
+- **Duck hints on Alorika TV:** the ticker could reveal one unfound duck's hiding place after a quiz.
 
 ## 3. More APIs worth adding
 
 ### ElevenLabs (already integrated): more of it
 
-The free tier resets **25 Dec 2026** to 10,000 credits (158 left until then). Flash TTS bills ~0.5 credit per character, so that's ~20,000 characters a month.
+The free tier resets **25 Dec 2026** to 10,000 credits (about 158 left until then). Flash TTS bills ~0.5 credit per character, so that's ~20,000 characters a month.
 
 - **More barks:** add lines to `assets/voice/lines.json`, then run `php tools/generate_voices.php --cost-per-char=0.5`. The best candidates are Shift Mode and SLA warnings, chaos events, and patience barks.
 - **Sound effects** (`POST /v1/sound-generation`, `model_id: eleven_text_to_sound_v3`, `loop: true` for ambience): call-centre murmur loop, server-room hum loop, coffee brewing, printer jam. Generate them **offline** like the voices and ship the MP3s, with the procedural Web Audio sounds as fallback. They cost more than voice lines, so plan the budget.
@@ -88,13 +77,15 @@ Today the chat is scripted, with Gemini's quick replies on top. An LLM would let
 3. **Zero-404 manifests** for textures and voices.
 4. **Every feature degrades gracefully:** no MySQL means localStorage; no voice pack means silence; no LLM means scripted hints.
 5. **Re-run the Playwright playthrough** after each milestone: all tickets, zero console errors.
+6. **Keep things clickable.** `interactions.js` checks line of sight: any visible, non-interactive mesh in front of a target blocks the click. Give parts behind a frame or a fan an invisible hit proxy that sticks out (see the I/O shield in `pcBuilder.js`), and keep big click boxes from swallowing small things on top of them (the duck on the TV).
 
 ## 5. Next-session checklist
 
 - [x] Gemini's milestones (modes, #104/#105, graphics, settings) and Claude's Training Center are committed locally.
 - [x] Pushed to GitHub `main` on 3 Dec 2026 (`c6fff56`: modes, #104/#105, graphics overhaul, Training Center).
-- [ ] Play every station once on the target PC (real GPU) to check feel and frame rate.
+- [x] Rounds 3 and 4 (both agents) committed locally on 3 Dec 2026. **Not pushed yet**: push when you are happy with them.
+- [ ] Play every station once on the target PC (real GPU) to check feel and frame rate (press the backquote key for the FPS overlay).
 - [ ] Record and add the video tutorials (see `VIDEO.md`).
-- [ ] After the 25 Dec quota reset, generate the Shift Mode, SLA and chaos-event voice barks.
+- [ ] Voice the two pop-quiz lines, and after the 25 Dec quota reset, the Shift Mode, SLA and chaos-event barks. (The sandboxed agent session could not reach api.elevenlabs.io, so run the tool yourself.)
 - [ ] Decide on the "Ask Sir Marco" LLM chat (needs an Anthropic API key and a model choice) and build `api/mentor.php`.
 - [x] Settings panel (Gemini) and achievements (Claude).

@@ -104,6 +104,26 @@ class Showreel {
     return this.ctx.state.playerName || 'Trainee';
   }
 
+  /** The ticker is rebuilt only when one of these changes. */
+  tickerKey() {
+    const d = this.tv.center && this.tv.center.ducks;
+    const a = this.ctx.achievements;
+    return `${this.playerName()}|${d && d.found ? d.found.size : -1}|${a && a.unlocked ? a.unlocked.size : -1}`;
+  }
+
+  /** Live headlines: a duck-hunt riddle and the Wall of Fame count. */
+  extraHeadlines() {
+    const out = [];
+    const d = this.tv.center && this.tv.center.ducks;
+    if (d && typeof d.hint === 'function' && d.ducks.length) {
+      const h = d.hint();
+      out.push(h ? `DUCK WATCH: ${h}. Quack. (${d.found.size}/${d.ducks.length} found)` : `DUCK WATCH: all ${d.ducks.length} ducks found by ${this.playerName()}. Certified Rubber Duck Debugger! 🦆`);
+    }
+    const a = this.ctx.achievements;
+    if (a && a.unlocked && a.all && a.unlocked.size) out.push(`WALL OF FAME: ${this.playerName()} has ${a.unlocked.size}/${a.all.length} achievements. See the plaques in the IT Hub!`);
+    return out;
+  }
+
   ticketStats() {
     const tm = this.ctx.tickets;
     const list = tm && tm.tickets ? [...tm.tickets.values()] : [];
@@ -212,9 +232,13 @@ class Showreel {
     g.font = `800 20px ${FONT}`;
     g.textAlign = 'center';
     g.fillText('ALORIKA NEWS', 105, y + 32);
-    if (!this.tickerText || this.tickerName !== this.playerName()) {
+    const key = this.tickerKey();
+    if (!this.tickerText || this.tickerKeyNow !== key) {
+      this.tickerKeyNow = key;
       this.tickerName = this.playerName();
-      this.tickerText = HEADLINES.map((h) => h.replace('{name}', this.tickerName)).join('     •     ');
+      const lines = HEADLINES.map((h) => h.replace('{name}', this.tickerName));
+      lines.splice(1, 0, ...this.extraHeadlines());
+      this.tickerText = lines.join('     •     ');
       g.font = `600 24px ${FONT}`;
       this.tickerWidth = g.measureText(this.tickerText).width + 120;
     }
@@ -806,8 +830,9 @@ export class AlorikaTV {
     plane(g, 0.96, 0.05, std(0x23272e, 0.95), 0, sbY, 0.1105);
     plane(g, 0.22, 0.03, labelMat('ALORIKA TV', { width: 256, height: 36, bg: '#1d2129', fg: '#7dd3fc', size: 20 }), 0.36, sbY + 0.048, 0.0705).rotation.x = -Math.PI / 2;
 
-    // big invisible click target over the whole TV
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(SCREEN_W + 0.1, SCREEN_H + 0.35, 0.2), M.proxy);
+    // big invisible click target over the whole TV + soundbar (its top stops at the screen edge,
+    // so the rubber duck sitting on top of the TV stays clickable)
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(SCREEN_W + 0.1, SCREEN_H + 0.2, 0.2), M.proxy);
     hit.position.set(0, y - 0.1, 0.09);
     g.add(hit);
     register(this.ctx, [hit, this.screen], 'tv:watch', 'Alorika TV', {
@@ -1192,7 +1217,7 @@ export class AlorikaTV {
       }
     } else if (this.program.kind === 'showreel') {
       this.drawAccum += dt;
-      if (inView && this.drawAccum >= 1 / 24) {
+      if (inView && this.drawAccum >= 1 / 15) { // 15 fps is plenty for slides + a ticker, and halves texture uploads
         this.drawAccum = 0;
         this.reel.draw(this.g, this.canvas.width, this.canvas.height, this.time);
         this.canvasTex.needsUpdate = true;
