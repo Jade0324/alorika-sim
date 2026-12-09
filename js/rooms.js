@@ -863,20 +863,15 @@ export function buildWorld(scene) {
     const p = keep(new THREE.Mesh(cachedGeo(`sunp:${w}:${d}`, () => new THREE.PlaneGeometry(w, d)), sunPoolMat));
     p.rotation.x = -Math.PI / 2;
     p.rotation.z = rotY;
-    p.position.set(x, 0.004, z);
+    p.position.set(x, 0.005, z);
     noRaycast(p);
     root.add(p);
   };
   for (const wx of [-8.6, -3.4, 3.4, 8.6]) addSunPool(wx, 8.55, 4.3, 2.5, Math.PI);
   addSunPool(10.55, 0, 2.6, 2.5, Math.PI / 2);
 
-  // Architectural brushed-aluminum doorway surrounds & floor threshold plates
+  // Brushed-stainless doorway floor threshold plates (jambs & lintel are built in the hallway wall pass above)
   const buildDoorTrim = (x, z) => {
-    // left & right jambs + top header lintel cleanly below hallway room signs (y=2.68)
-    box(root, 0.06, 2.4, 0.24, M.doorFrame, x - 0.97, 1.2, z);
-    box(root, 0.06, 2.4, 0.24, M.doorFrame, x + 0.97, 1.2, z);
-    box(root, 2.0, 0.07, 0.24, M.doorFrame, x, 2.41, z);
-    // brushed stainless threshold strip flush with floor
     box(root, 1.94, 0.008, 0.24, M.metal, x, 0.004, z);
   };
   buildDoorTrim(-6, -2);
@@ -969,7 +964,7 @@ export function buildWorld(scene) {
 
   // whiteboard
   box(root, 2.3, 1.2, 0.04, M.metal, -1.9, 1.6, -11.88);
-  const wbMat = texMat(TX.makeWhiteboardTexture(), { roughness: 0.35 });
+  const wbMat = texMat(TX.makeWhiteboardTexture(), { roughness: 0.72 });
   const whiteboard = plane(root, 2.2, 1.1, wbMat, -1.9, 1.6, -11.855);
   box(root, 1.2, 0.03, 0.08, M.metal, -1.9, 1.0, -11.82);
   register(whiteboard, 'deco:whiteboard', 'Read the OJT Golden Rules', { range: 5 });

@@ -6,7 +6,7 @@
  * - Static media (textures, voice MP3s) and pinned Three.js CDN modules use
  *   stale-while-revalidate / cache-first for fast cold loads & full offline play.
  */
-const CACHE = 'alorika-sim-v3';
+const CACHE = 'alorika-sim-v4';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();

@@ -64,6 +64,7 @@
           <span id="hud-mood">&#128522; Calm</span>
         </div>
       </div>
+      <div class="oc-actions" id="hud-actions"></div>
     </div>
 
     <div id="compass" class="compass" aria-hidden="true">
@@ -73,6 +74,9 @@
     </div>
 
     <div class="top-right">
+      <button id="btn-ach" class="round-btn" title="Achievements &amp; Certificate (J)" aria-label="Achievements and OJT Certificate">
+        <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
+      </button>
       <button id="btn-fps" class="round-btn" title="FPS Mouse Look (F)" aria-label="Toggle FPS mouse look" aria-pressed="false">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.5" fill="#fff"/></svg>
       </button>
@@ -146,6 +150,7 @@
             <svg viewBox="0 0 24 16"><path d="M1 15h3v-3H1zM6 15h3V9H6zM11 15h3V6h-3zM16 15h3V2h-3z"/></svg>
             <span>5G</span>
             <svg viewBox="0 0 30 16"><rect x="1" y="2" width="24" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="4" width="17" height="8" rx="1.5"/><rect x="26" y="6" width="2.5" height="4" rx="1"/></svg>
+            <button type="button" class="phone-close" id="phone-close" title="Close phone (TAB / ESC)" aria-label="Close smartphone">&times;</button>
           </span>
         </div>
 
@@ -277,11 +282,11 @@
       </div>
       <div class="start-controls">
         <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Walk (<kbd>Shift</kbd> run)</span></div>
-        <div><kbd>Drag</kbd><span>Look around</span></div>
+        <div><kbd>Drag</kbd> / <kbd>F</kbd><span>Look around</span></div>
         <div><kbd>Click</kbd><span>Interact / inspect</span></div>
         <div><kbd>TAB</kbd><kbd>P</kbd><span>Smartphone</span></div>
         <div><kbd>ESC</kbd><span>Exit workbench</span></div>
-        <div><kbd>M</kbd><span>Mute</span></div>
+        <div><kbd>H</kbd> / <kbd>O</kbd><span>Help &amp; Settings</span></div>
       </div>
     </div>
   </div>
@@ -340,6 +345,7 @@
       <div id="final-tickets" class="final-tickets"></div>
       <div id="final-ach" class="final-ach hidden"></div>
       <div class="final-actions">
+        <button id="final-cert" class="btn ghost hidden" type="button">&#128220; Certificate</button>
         <button id="final-explore" class="btn ghost" type="button">Explore Office</button>
         <button id="final-leaderboard" class="btn ghost" type="button">&#127942; Leaderboard</button>
         <button id="final-next-wave" class="btn accent hidden" type="button">Next Shift Wave &rarr;</button>
@@ -432,18 +438,20 @@
             <li><kbd>TAB</kbd> / <kbd>P</kbd> &mdash; smartphone (tickets, chat replies, fast travel)</li>
             <li><kbd>V</kbd>, <kbd>1</kbd>/<kbd>2</kbd> &mdash; switch workbench view</li>
             <li><kbd>ESC</kbd> &mdash; close tool / phone / exit workbench</li>
+            <li><kbd>J</kbd> achievements &amp; certificate &middot; <kbd>`</kbd> FPS overlay</li>
             <li><kbd>M</kbd> mute &middot; <kbd>O</kbd> settings &middot; <kbd>H</kbd> this help</li>
           </ul>
         </section>
         <section>
           <h4>The job</h4>
           <ul>
-            <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves.</li>
-            <li><b>Training Center:</b> click <b>Alorika TV</b> (IT Hub) to watch tutorials; in the Equipment Room, try the <b>RJ45 Crimping Station</b> (<kbd>Space</kbd> = strip/trim/hold) and the <b>PC Parts Lab</b> (<kbd>R</kbd> = rotate CPU, <kbd>X</kbd> = exploded view).</li>
-            <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points — handmade Cat6 cables from the Crimping Station even work in Ticket #102!</li>
+            <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves. Use the 1-click buttons on your Objective Card to fast-travel or ask Sir Marco anytime.</li>
+            <li><b>Training Center:</b> click <b>Alorika TV</b> (IT Hub) to watch tutorials &amp; play <b>Tech Trivia</b>; in the Equipment Room, try the <b>RJ45 Crimping Station</b> (<kbd>Space</kbd> = strip/trim/hold) and the <b>PC Parts Lab</b> (<kbd>R</kbd> = rotate CPU, <kbd>X</kbd> = exploded view).</li>
+            <li>&#128222; <b>Sir Marco</b> may call with a pop quiz: press <kbd>1</kbd>&ndash;<kbd>4</kbd>. &#129414; <b>Seven rubber ducks</b> are hidden in the office.</li>
+            <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points &mdash; handmade Cat6 cables from the Crimping Station even work in Ticket #102!</li>
             <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Marco in Chat if you need a hint).</li>
-            <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost (just don&rsquo;t overdo it!).</li>
-            <li>Every mistake costs 125 points. Chain clean steps for a <b>Streak Bonus</b> and claim the hallway <b>OJT of the Month</b> poster!</li>
+            <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost (sip cold water if your hands start shaking!).</li>
+            <li>Every mistake costs 125 points. Chain clean steps for a <b>Streak Bonus</b> and claim the hallway <b>OJT of the Month</b> poster &amp; <b>Wall of Fame</b>!</li>
           </ul>
         </section>
       </div>

@@ -61,11 +61,17 @@
 }
 .phone-status {
   flex: none; height: 40px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 22px; font-size: 13px; font-weight: 700; position: relative;
+  padding: 0 14px 0 22px; font-size: 13px; font-weight: 700; position: relative;
 }
-.island { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 92px; height: 24px; border-radius: 14px; background: #000; }
+.island { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 88px; height: 24px; border-radius: 14px; background: #000; }
 .status-icons { display: flex; align-items: center; gap: 5px; font-size: 11px; }
 .status-icons svg { height: 12px; fill: currentColor; }
+.phone-close {
+  width: 24px; height: 24px; margin-left: 4px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1); color: #eef3ff; font: 700 17px/1 "Segoe UI", Arial, sans-serif;
+  display: grid; place-items: center; padding: 0 0 1px; transition: background 0.15s, border-color 0.15s;
+}
+.phone-close:hover { background: rgba(255, 77, 94, 0.45); border-color: rgba(255, 77, 94, 0.7); color: #fff; }
 .phone-content { flex: 1; position: relative; min-height: 0; }
 .home-indicator {
   flex: none; align-self: center; width: 120px; height: 5px; border-radius: 3px; margin: 8px 0 10px;
@@ -260,3 +266,12 @@
   .home-clock { font-size: 44px; }
   .app-icon .icon { width: 52px; height: 52px; }
 }
+
+body.perf-lite .phone-notif { background: rgba(12, 20, 40, 0.97); }
+body.reduce-motion .phone-toggle .badge.show,
+body.reduce-motion .map-ticket.tracked circle,
+body.reduce-motion .msg-row,
+body.reduce-motion .inv-item { animation: none; }
+body.reduce-motion .phone,
+body.reduce-motion .phone-notif,
+body.reduce-motion .app { transition: opacity 0.16s ease, visibility 0.16s ease; }

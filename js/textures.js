@@ -431,11 +431,10 @@ function drawGlitch(ctx, w, h, t, data) {
   // dead column band
   ctx.fillStyle = 'rgba(0,0,0,0.85)';
   ctx.fillRect(w * 0.62, 0, 9, h);
-  // horizontal tear
+  // horizontal tear (GPU-native self-blit — avoids getImageData CPU readback stalls)
   if (Math.sin(t * 2.3) > 0.7) {
-    const y = (t * 140) % h;
-    const slice = ctx.getImageData(0, Math.floor(y), w, 12);
-    ctx.putImageData(slice, 14, Math.floor(y));
+    const sy = Math.floor((t * 140) % Math.max(1, h - 12));
+    ctx.drawImage(ctx.canvas, 0, sy, w, 12, 14, sy, w, 12);
   }
 }
 
@@ -1260,14 +1259,14 @@ export function makeWhiteboardTexture() {
   ctx.font = `italic 700 32px "Comic Sans MS", "Segoe Print", ${FONT}`;
   ctx.fillStyle = '#1450d8';
   ctx.fillText('OJT Golden Rules', 28, 46);
-  ctx.font = `italic 21px "Comic Sans MS", "Segoe Print", ${FONT}`;
+  ctx.font = `italic 700 22px "Segoe Print", "Comic Sans MS", ${FONT}`;
   const rules = [
-    ['#111827', '1. Unplug cables BEFORE removing hardware'],
-    ['#111827', '2. No internet? Check Layer 1 (cables) first'],
-    ['#111827', '3. Link UP but no site? Check IP / DNS (Layer 3)'],
-    ['#111827', '4. Power cycle = OFF → wait 2 s → ON'],
-    ['#111827', '5. Ground ESD strap BEFORE opening a PC'],
-    ['#d62828', '6. Defective parts go to RMA — update tickets!']
+    ['#0b1220', '1. Unplug cables BEFORE removing hardware'],
+    ['#0b1220', '2. No internet? Check Layer 1 (cables) first'],
+    ['#0b1220', '3. Link UP but no site? Check IP / DNS (Layer 3)'],
+    ['#0b1220', '4. Power cycle = OFF → wait 2 s → ON'],
+    ['#0b1220', '5. Ground ESD strap BEFORE opening a PC'],
+    ['#b91c1c', '6. Defective parts go to RMA — update tickets!']
   ];
   rules.forEach(([col, r], i) => {
     ctx.fillStyle = col;
@@ -1771,7 +1770,7 @@ export function makeCoffeeSignTexture() {
     ctx.fillStyle = '#cbbba8';
     ctx.font = `600 15px ${FONT}`;
     ctx.fillText('ALORIKA FLOOR 3 LOUNGE', 256, 220);
-    return canvasTexture(c);
+    return c;
   });
 }
 

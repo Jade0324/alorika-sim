@@ -444,6 +444,7 @@ export class TicketManager {
     this.proHintUntil = 0;
     this.combo = 0;
     this.coffeeCount = 0;
+    this.resetChaos();
     this.ctx.hud.setCombo(0);
     this.ctx.bus.emit('inventory:changed', this.inventory);
     this.ctx.world.resetAll();
@@ -500,6 +501,7 @@ export class TicketManager {
     this.proHintUntil = 0;
     this.combo = 0;
     this.coffeeCount = 0;
+    this.resetChaos();
     this.ctx.hud.setCombo(0);
     if (mode !== 'shift') this.clearSavedShift();
     this.ctx.bus.emit('inventory:changed', this.inventory);
@@ -609,9 +611,6 @@ export class TicketManager {
     this.cooldowns.set(key, now);
     t.mistakes += 1;
     this.combo = 0;
-    this.chaos = { active: null, nextAt: 22 + Math.random() * 14, waveElapsed: 0, brownoutLeft: 0 };
-    if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
-    if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
     this.ctx.hud.setCombo(0);
     this.ctx.audio.buzz();
     this.ctx.hud.flashMistake();
@@ -673,6 +672,13 @@ export class TicketManager {
   }
 
   /* ---------------- Live Shift chaos events ---------------- */
+
+  resetChaos() {
+    this.chaos = { active: null, nextAt: 0, waveElapsed: 0, brownoutLeft: 0 };
+    if (this.ctx.world.setBrownout) this.ctx.world.setBrownout(1);
+    if (this.ctx.world.setCracHot) this.ctx.world.setCracHot(false);
+    if (this.ctx.hud.hideCountdown) this.ctx.hud.hideCountdown();
+  }
 
   updateChaos(dt) {
     const ch = this.chaos;
@@ -917,6 +923,12 @@ export class TicketManager {
     }
 
     if (cmd.startsWith('ping')) {
+      if (f.cmdPing) {
+        return {
+          lines: ['Connectivity already verified (2 ms to portal.alorika.local) — closing terminal…'],
+          tone: 'ok'
+        };
+      }
       if (!f.cmdFlush || !f.cmdRenew) {
         const missing = !f.cmdFlush && !f.cmdRenew ? 'Flush DNS (`ipconfig /flushdns`) and renew DHCP (`ipconfig /renew`) first.' : !f.cmdFlush ? 'Run `ipconfig /flushdns` first to clear the stale DNS entry.' : 'Run `ipconfig /renew` first to drop the 169.254.x.x APIPA address.';
         return {
@@ -1038,7 +1050,7 @@ export class TicketManager {
           '📌 Memo: Cat6 cables you crimp at the RJ45 Station earn a +50 Craft Bonus in Ticket #102!',
           '📌 Memo: Too much Kapeng Barako? Sip cold water next to the coffee bar to calm your hands!',
           '📌 Memo: Press the backquote key (`) anytime for the live FPS & draw-call monitor.',
-          '📌 Memo: Press J to check all 22 Floor 3 achievements!'
+          `📌 Memo: Press J to check all ${this.ctx.achievements?.all?.length || 23} Floor 3 achievements!`
         ];
         this.toast(memos[this.corkIndex % memos.length], 'info', 4200);
         this.corkIndex += 1;
@@ -1937,16 +1949,38 @@ export class TicketManager {
         });
         if (!workbench.active) waypoint = this.waypointFor(t);
       }
+      const tip = this.contextTip(t);
       hud.setObjective({
         id: t.def.id,
         title: t.def.title,
         text: this.isPro && this.proHintUntil <= 0 ? `${t.def.employee} · ${ZONES[t.def.zone].short}` : this.stepOf(t).label,
-        sub: this.contextTip(t),
+        sub: tip,
         progress: t.step / t.def.steps.length,
         mistakes: t.mistakes,
         mode: this.mode,
         wave: this.shiftWave
       });
+      const actions = [];
+      const targetZone = this.zoneOfStep(t);
+      const step = this.stepKey(t);
+      if (showHints) {
+        if (!workbench.active && targetZone && targetZone !== this.zone) {
+          actions.push({ label: `🚀 Go to ${ZONES[targetZone].short}`, cls: 'go', onClick: () => this.ctx.fastTravel(targetZone) });
+        } else if (workbench.active && step === 'swap') {
+          actions.push({
+            label: this.zone === 'equipment' ? '↩ Exit Workbench' : '🚀 Go to Equipment',
+            cls: 'go',
+            onClick: () => {
+              if (this.zone === 'equipment') workbench.exit();
+              else this.ctx.fastTravel('equipment');
+            }
+          });
+        } else if (workbench.active && tip.startsWith('Switch to ')) {
+          actions.push({ label: '🔄 Switch View (V)', cls: 'go', onClick: () => workbench.cycleView() });
+        }
+      }
+      actions.push({ label: '💬 Ask Marco', cls: '', onClick: () => this.ctx.phone.openApp('chat') });
+      if (hud.setObjectiveActions) hud.setObjectiveActions(actions);
     } else {
       const open = [...this.tickets.values()].filter((x) => x.status !== 'resolved');
       hud.setObjective({
@@ -1959,6 +1993,17 @@ export class TicketManager {
         mode: this.mode,
         wave: this.shiftWave
       });
+      if (hud.setObjectiveActions) {
+        const actions = open.length
+          ? [{ label: '📋 Open Tickets', cls: 'go', onClick: () => this.ctx.phone.openApp('tickets') }]
+          : [
+              { label: '🏆 Leaderboard', cls: '', onClick: () => hud.showLeaderboard() },
+              ...(this.ctx.training?.certificate
+                ? [{ label: '📜 Certificate', cls: 'go', onClick: () => this.ctx.training.certificate.open() }]
+                : [])
+            ];
+        hud.setObjectiveActions(actions);
+      }
     }
     const t101 = this.get('101');
     world.stations.A.ghost.visible = !!t101 && this.stepKey(t101) === 'mount' && this.hasItem('spareMonitor') && !t101.flags.busy;

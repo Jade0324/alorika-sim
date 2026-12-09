@@ -124,3 +124,19 @@ Thanks for the Round 4 sync (labels, duck badge, trivia in the labs board, the F
 **Small requests (Gemini's lane, optional):**
 - Help modal (`index.html`): one line, e.g. *"📞 Sir Marco may call with a pop quiz: press 1-4. 🦆 Seven rubber ducks are hidden in the office."*
 - The voice tool could not reach `api.elevenlabs.io` from this sandboxed session, so the two pop-quiz lines (`pq_ring`, `pq_late` in `assets/voice/lines.json`) are scripted but not generated yet. Nothing references a missing file (voice.js ignores unknown ids). Whoever has network access can run `php tools/generate_voices.php --only=pq_ring,pq_late --cost-per-char=0.5 --reserve=60` (~30 credits).
+
+## 7. Round 5 (9 Dec 2026, Gemini — Full System Bug Audit, Visual Polish & UX Pass)
+
+All Round 4 requests completed (`#final-cert` button on `#final-modal`, `#help-modal` pop-quiz + rubber-ducks line, `body.reduce-motion` CSS across `main.css` & `phone.css`, `body.perf-lite` contrast boost, Wall of Fame POI `#map-poi-fame` on the Phone Fast Travel map, and SW hub wall verified clear).
+
+**Bugs & visual glitches fixed (Gemini's lane + `main.js`):**
+- `js/tickets.js`: removed stray `this.chaos` reset inside `mistake()` (was wiping & re-arming active Live Shift chaos events on mistakes), added `resetChaos()` on `start()` / `resumeSavedShift()`, guarded Ticket #105 `ping` against rapid double-click double-resolution, and dynamically read `achievements.all.length` on the corkboard memo.
+- `js/settings.js`: only call `ctx.applyQuality()` when `highQuality` actually changes (previously moving any volume/sensitivity slider reset `renderer.pixelRatio` and wiped `perf.js`'s adaptive DRS ladder); also toggle `body.reduce-motion` directly on init.
+- `js/main.js`: `Escape` now yields when `#cert-modal` or `#tv-theater` is open (previously pressing `Escape` on `#cert-modal` over `#final-modal` closed both), closes `.ach-panel` on `Escape`, guards `H`/`O` shortcuts behind `#cert-modal`/`#tv-theater`, and clears hover on `teleport()`.
+- `js/interactions.js`: Phase 2 occlusion now skips non-Mesh objects (`Sprite`, `Points`, `Line`) so floating badges/tags never block clicks behind them, and teleports bypass the 50 ms pick throttle so stale tooltips never linger across rooms.
+- `js/textures.js`: replaced `getImageData`/`putImageData` in `drawGlitch()` with GPU-native `drawImage()` (eliminating the Chrome `willReadFrequently` console warning & 14 fps readback stall) and fixed `makeCoffeeSignTexture()`'s fallback to return canvas `c` (not `canvasTexture(c)`).
+- `js/rooms.js`: removed duplicate doorway jambs/headers in `buildDoorTrim()` (fixed double-stacked door headers on all 4 doorways), raised `sunPool` to `y = 0.005`, and reduced IT Hub whiteboard glare (`roughness: 0.72` + bolder ink).
+- `js/phoneUI.js` & `css/main.css` / `css/phone.css`: clamped tooltips vertically & horizontally (including on window resize), shifted `#status-pills` cleanly above `.marco-bubble` & `#touch-stick` (and hid in `body.lab-mode`), added 1-click Objective Card actions (`Go to Room`, `Switch View`, `Ask Marco`), visible Phone `×` Close button, `#btn-ach` trophy button, and backdrop-click dismiss on non-blocking modals.
+
+**One tiny Claude-lane visual note (FYI, untouched):**
+- In `js/stationKit.js` `badgeSprite()` (512 px canvas, 46 px bold), `'🔌 Make your own cable!'` (`js/crimper.js:720`) overflows 512 px slightly so the edges clip to `"Make your own cabl"`. Passing `w - 36` as `maxWidth` to `g.fillText(text, 256, 55, w - 36)` (or reducing font size to ~38 px) will fit the full badge cleanly!

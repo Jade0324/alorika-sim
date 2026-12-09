@@ -143,7 +143,9 @@ export class Interactions {
     const blockers = this.raycaster.intersectObject(occluderRoot, true);
     this.raycaster.far = 40;
     for (const hit of blockers) {
+      if (!hit.object.isMesh) continue;
       if (!visibleDeep(hit.object)) continue;
+      if (hit.object.userData.noOcclude) continue;
       if (hit.object.material && hit.object.material.visible === false) continue;
       const entry = findEntry(hit.object);
       if (entry) continue; // same/other interactables do not occlude as solid walls
@@ -163,8 +165,9 @@ export class Interactions {
       return;
     }
     const cam = this.ctx.camera;
-    const camMoved = !cam.position.equals(this.lastCamPos) || !cam.quaternion.equals(this.lastCamQuat);
-    if (this.dirty || (camMoved && t - this.lastPick > 0.05) || t - this.lastPick > 0.3) {
+    const camJumped = cam.position.distanceToSquared(this.lastCamPos) > 0.04;
+    const camMoved = camJumped || !cam.position.equals(this.lastCamPos) || !cam.quaternion.equals(this.lastCamQuat);
+    if (this.dirty || camJumped || (camMoved && t - this.lastPick > 0.05) || t - this.lastPick > 0.3) {
       this.lastPick = t;
       this.dirty = false;
       this.lastCamPos.copy(cam.position);

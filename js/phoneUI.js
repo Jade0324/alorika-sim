@@ -62,7 +62,11 @@ export class PhoneUI {
     }
 
     this.toggleBtn.addEventListener('click', () => this.toggle());
-    $('#phone-home').addEventListener('click', () => this.goHome());
+    $('#phone-close')?.addEventListener('click', () => this.toggle(false));
+    $('#phone-home').addEventListener('click', () => {
+      if (this.app === 'home') this.toggle(false);
+      else this.goHome();
+    });
     this.el.querySelectorAll('[data-open]').forEach((b) =>
       b.addEventListener('click', () => {
         this.ctx.audio.tap();
@@ -112,6 +116,7 @@ export class PhoneUI {
     this.toggleBtn.classList.toggle('hidden-btn', open);
     if (open) {
       if (document.pointerLockElement) document.exitPointerLock();
+      this.ctx.interactions?.setHover(null);
       this.ctx.audio.phoneOpen();
       this.hideNotif();
       this.renderTickets();
@@ -345,6 +350,7 @@ export class PhoneUI {
       <g class="map-poi"><circle cx="0.75" cy="-4.4" r="0.45"/><text x="2.6" y="-4.1" text-anchor="middle" class="map-small">RMA</text></g>
       <g class="map-poi"><circle cx="0.6" cy="-7.6" r="0.45"/><text x="2.8" y="-7.3" text-anchor="middle" class="map-small">Spares</text></g>
       <g class="map-poi" id="map-poi-tv" style="display:none"><circle cx="-0.4" cy="-4.3" r="0.42" fill="#35e0ff"/><text x="-1.9" y="-4.0" text-anchor="middle" class="map-small">TV</text></g>
+      <g class="map-poi" id="map-poi-fame" style="display:none"><circle cx="-9.4" cy="-2.55" r="0.42" fill="#ffcf3f"/><text x="-9.4" y="-3.3" text-anchor="middle" class="map-small">Fame</text></g>
       <g class="map-poi" id="map-poi-crimp" style="display:none"><circle cx="9.9" cy="-6.8" r="0.42" fill="#35e0ff"/><text x="9.9" y="-7.6" text-anchor="middle" class="map-small">RJ45</text></g>
       <g class="map-poi" id="map-poi-pcbuild" style="display:none"><circle cx="3.0" cy="-2.75" r="0.42" fill="#35e0ff"/><text x="3.0" y="-3.4" text-anchor="middle" class="map-small">PC Lab</text></g>
       ${markers}
@@ -399,6 +405,8 @@ export class PhoneUI {
     // Reveal Claude's Training Center POIs dynamically when those stations are mounted
     const tvPoi = document.getElementById('map-poi-tv');
     if (tvPoi) tvPoi.style.display = this.ctx.training?.tv ? '' : 'none';
+    const famePoi = document.getElementById('map-poi-fame');
+    if (famePoi) famePoi.style.display = this.ctx.training?.fame ? '' : 'none';
     const crimpPoi = document.getElementById('map-poi-crimp');
     if (crimpPoi) crimpPoi.style.display = this.ctx.world?.stations?.crimp ? '' : 'none';
     const pcPoi = document.getElementById('map-poi-pcbuild');
@@ -438,7 +446,11 @@ export class Hud {
     this.lastTtKey = '';
     this.lastTtX = -1;
     this.lastTtY = -1;
+    this.lastWinW = 0;
+    this.lastWinH = 0;
     this.ttWidth = 220;
+    this.ttHeight = 56;
+    this.lastActionsKey = '';
     this.summaryContinue = null;
     this.countdownTimer = null;
     this.testerTimer = null;
@@ -474,6 +486,10 @@ export class Hud {
       inp.value = '';
       this.submitTerminal(val);
     });
+    $('#final-cert')?.addEventListener('click', () => {
+      this.ctx.audio.tap();
+      this.ctx.training?.certificate?.open();
+    });
     $('#final-explore').addEventListener('click', () => {
       this.closeModal('#final-modal');
       this.toast('Free-roam active! Explore the office or try the Training Center stations.', 'info', 3400);
@@ -488,9 +504,25 @@ export class Hud {
       this.ctx.tickets.start('shift');
     });
     $('#final-restart').addEventListener('click', () => window.location.reload());
+    $('#btn-ach')?.addEventListener('click', () => {
+      this.ctx.audio.tap();
+      this.ctx.achievements?.togglePanel();
+    });
     $('#btn-fps').addEventListener('click', () => this.ctx.toggleFps());
     $('#btn-help').addEventListener('click', () => this.toggleHelp());
     $('#btn-mute').addEventListener('click', () => this.ctx.toggleMute());
+
+    // Click dark backdrop to dismiss non-blocking modals
+    for (const [sel, closeFn] of [
+      ['#help-modal', () => this.closeModal('#help-modal')],
+      ['#settings-modal', () => this.closeModal('#settings-modal')],
+      ['#leaderboard-modal', () => this.closeModal('#leaderboard-modal')],
+      ['#whiteboard-modal', () => this.closeModal('#whiteboard-modal')],
+      ['#tester-modal', () => this.closeCableTester()]
+    ]) {
+      const m = $(sel);
+      if (m) m.addEventListener('click', (e) => { if (e.target === m) closeFn(); });
+    }
     this.initCompass();
 
     // Record Training Center lab best times automatically from Claude's training:* events
@@ -661,6 +693,26 @@ export class Hud {
     $('#hud-mistakes').textContent = String(mistakes);
   }
 
+  setObjectiveActions(actions = []) {
+    const box = $('#hud-actions');
+    if (!box) return;
+    const key = actions.map((a) => `${a.label}|${a.cls || ''}`).join('\0');
+    if (key === this.lastActionsKey) return;
+    this.lastActionsKey = key;
+    box.innerHTML = '';
+    for (const a of actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `oc-act ${a.cls || ''}`.trim();
+      btn.textContent = a.label;
+      btn.addEventListener('click', () => {
+        this.ctx.audio.tap();
+        a.onClick();
+      });
+      box.appendChild(btn);
+    }
+  }
+
   setTimer(seconds, slaLeft = null) {
     const txt = formatTime(seconds);
     if (txt !== this.lastTimerText) {
@@ -790,21 +842,31 @@ export class Hud {
   showTooltip(x, y, title, sub, tone = 'ok') {
     const tt = this.tooltip;
     const key = `${title}\0${sub || ''}\0${tone}`;
+    let contentChanged = false;
     if (key !== this.lastTtKey) {
       this.lastTtKey = key;
       this.ttTitleEl.textContent = title;
       this.ttSubEl.textContent = sub || '';
       tt.dataset.tone = tone;
       this.ttWidth = tt.offsetWidth || 220;
+      this.ttHeight = tt.offsetHeight || 56;
+      contentChanged = true;
     }
     const rx = Math.round(x);
     const ry = Math.round(y);
-    if (rx !== this.lastTtX || ry !== this.lastTtY || !tt.classList.contains('show')) {
+    const winW = window.innerWidth;
+    const winH = window.innerHeight;
+    if (contentChanged || rx !== this.lastTtX || ry !== this.lastTtY || winW !== this.lastWinW || winH !== this.lastWinH || !tt.classList.contains('show')) {
       this.lastTtX = rx;
       this.lastTtY = ry;
+      this.lastWinW = winW;
+      this.lastWinH = winH;
       const pad = 18;
-      const left = rx + pad + this.ttWidth > window.innerWidth ? rx - pad - this.ttWidth : rx + pad;
-      tt.style.transform = `translate3d(${left}px, ${ry + pad}px, 0)`;
+      const rawLeft = rx + pad + this.ttWidth > winW - 8 ? rx - pad - this.ttWidth : rx + pad;
+      const rawTop = ry + pad + this.ttHeight > winH - 8 ? ry - pad - this.ttHeight : ry + pad;
+      const left = Math.max(8, Math.min(winW - this.ttWidth - 8, rawLeft));
+      const top = Math.max(8, Math.min(winH - this.ttHeight - 8, rawTop));
+      tt.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
       tt.classList.add('show');
     }
   }
@@ -995,6 +1057,11 @@ export class Hud {
     }, 50);
   }
 
+  hideCountdown() {
+    clearInterval(this.countdownTimer);
+    $('#countdown')?.classList.remove('show');
+  }
+
   /** Fade to black (0.3 s), run `mid`, fade back in. */
   fade(mid) {
     const el = $('#fade');
@@ -1153,6 +1220,7 @@ export class Hud {
     $('#final-tickets').innerHTML = stats.tickets
       .map((t) => `<div class="ft-row"><span>#${t.id} ${escapeHtml(t.title)}</span><span>${formatTime(t.time)}</span><b data-grade="${t.score.grade}">${t.score.grade}</b><b>${t.score.total}</b></div>`)
       .join('');
+    $('#final-cert')?.classList.toggle('hidden', !this.ctx.training?.certificate);
     $('#final-next-wave').classList.toggle('hidden', !isShift);
     $('#final-shift').classList.toggle('hidden', isShift);
     this.openModal('#final-modal');

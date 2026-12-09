@@ -118,6 +118,10 @@ class PlayerController {
     this.yaw = s.yaw;
     this.pitch = -0.06;
     this.keys.clear();
+    if (this.ctx.interactions) {
+      this.ctx.interactions.setHover(null);
+      this.ctx.interactions.dirty = true;
+    }
     this.checkZone();
   }
 
@@ -409,6 +413,8 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'Escape') {
+    // Let add-on modals (Certificate / Alorika TV theater) close only themselves first
+    if (document.querySelector('#cert-modal.show, #tv-theater.show')) return;
     if (hud.isOpen('#terminal-modal')) hud.closeTerminal();
     else if (hud.isOpen('#tester-modal')) hud.closeCableTester();
     else if (hud.isOpen('#whiteboard-modal')) hud.closeModal('#whiteboard-modal');
@@ -416,15 +422,17 @@ window.addEventListener('keydown', (e) => {
     else if (hud.isOpen('#help-modal')) hud.closeModal('#help-modal');
     else if (hud.isOpen('#leaderboard-modal')) hud.closeModal('#leaderboard-modal');
     else if (hud.isOpen('#final-modal')) hud.closeModal('#final-modal');
+    else if (ctx.achievements?.panel?.classList.contains('show')) ctx.achievements.togglePanel();
     else if (phone.isOpen) phone.toggle(false);
     else if (workbench.active) workbench.exit();
     return;
   }
-  if (e.code === 'KeyH' && !hud.isOpen('#terminal-modal')) {
+  const blockShortcut = hud.isOpen('#terminal-modal') || !!document.querySelector('#cert-modal.show, #tv-theater.show');
+  if (e.code === 'KeyH' && (!blockShortcut || hud.isOpen('#help-modal'))) {
     hud.toggleHelp();
     return;
   }
-  if (e.code === 'KeyO' && !hud.isOpen('#terminal-modal')) {
+  if (e.code === 'KeyO' && (!blockShortcut || hud.isOpen('#settings-modal'))) {
     ctx.settings.toggle();
     return;
   }

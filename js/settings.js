@@ -25,6 +25,7 @@ export class Settings {
   constructor(ctx) {
     this.ctx = ctx;
     this.values = this.load();
+    this.lastHighQuality = null;
     this.bindUi();
     this.applyAll();
   }
@@ -173,7 +174,9 @@ export class Settings {
       this.ctx.world.setColorBlind(v.colorBlind);
     }
     document.body.classList.toggle('cb-mode', !!v.colorBlind);
-    if (typeof this.ctx.applyQuality === 'function') {
+    document.body.classList.toggle('reduce-motion', !!v.reduceMotion);
+    if (typeof this.ctx.applyQuality === 'function' && this.lastHighQuality !== v.highQuality) {
+      this.lastHighQuality = v.highQuality;
       this.ctx.applyQuality(v.highQuality);
     }
     this.ctx.bus.emit('settings:changed', { ...v, voiceGain: v.voice });
