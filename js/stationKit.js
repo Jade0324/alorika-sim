@@ -348,7 +348,13 @@ export function wireTexture(hex, striped) {
 export function badgeSprite(text, { bg = '#ff7a00', fg = '#1b1300', width = 0.62 } = {}) {
   const c = makeCanvas(512, 112);
   const g = c.getContext('2d');
-  g.font = `800 46px ${FONT}`;
+  // Shrink the font until the text fits inside the 500 px pill (long labels used to clip at the edges).
+  let size = 46;
+  g.font = `800 ${size}px ${FONT}`;
+  while (size > 28 && g.measureText(text).width > 500 - 56) {
+    size -= 2;
+    g.font = `800 ${size}px ${FONT}`;
+  }
   const w = Math.min(500, g.measureText(text).width + 70);
   const x = (512 - w) / 2;
   g.shadowColor = 'rgba(0,0,0,0.35)';
