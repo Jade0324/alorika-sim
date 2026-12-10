@@ -1,6 +1,6 @@
 /**
  * stationKit.js — shared toolkit for the Training Center stations
- * (Alorika TV, RJ45 Crimping Station, PC Parts Lab, Sir Marco video call).
+ * (Alorika TV, RJ45 Crimping Station, PC Parts Lab, Sir Uncle Dags video call).
  *
  * Self-contained on purpose: the stations never reach into rooms.js / textures.js internals.
  * World integration goes through the public `ctx.world` extension API when it exists

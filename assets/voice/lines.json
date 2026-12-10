@@ -4,7 +4,7 @@
   "output_format": "mp3_44100_64",
   "voices": {
     "marco": {
-      "name": "Sir Marco",
+      "name": "Sir Uncle Dags",
       "voice_id": "iP95p4xoKVk53GoZ742B",
       "settings": {
         "stability": 0.42,
@@ -89,13 +89,19 @@
       "id": "pa_welcome",
       "speaker": "pa",
       "group": "pa",
+      "text": "Good morning, and welcome to Alorika! IT Support Hub, floor three."
+    },
+    {
+      "id": "pa_fish",
+      "speaker": "pa",
+      "group": "pa",
       "text": "Attention, floor three. Whoever microwaved fish again: IT is coming for you."
     },
     {
       "id": "m_welcome",
       "speaker": "marco",
       "group": "welcome",
-      "text": "Welcome to the IT Hub! I'm Sir Marco. Coffee is free. Mistakes are not."
+      "text": "Welcome to Alorika, anak! I'm Sir Uncle Dags, your OJT mentor. Coffee is free. Mistakes are not."
     },
     {
       "id": "m_mistake_1",
@@ -438,6 +444,12 @@
       "speaker": "marco",
       "group": "popquiz",
       "text": "Too slow! The SLA just breached."
+    },
+    {
+      "id": "ud_guide",
+      "speaker": "marco",
+      "group": "guide",
+      "text": "Stuck? Press G. Uncle Dags will show you how."
     }
   ]
 }

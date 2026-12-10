@@ -3,10 +3,11 @@
  *   • Alorika TV (IT Hub east wall)            → js/tv.js
  *   • RJ45 Crimping Station (Equipment Room)   → js/crimper.js
  *   • PC Parts Lab (Equipment Room)            → js/pcBuilder.js
- *   • Sir Marco video call (shared)            → js/videoCall.js
+ *   • Sir Uncle Dags video call (shared)            → js/videoCall.js
  *   • Tech Trivia (TV) + pop quizzes            → js/trivia.js, js/popquiz.js
  *   • Rubber-duck hunt, zone culling            → js/ducks.js, js/perf.js
  *   • OJT Wall of Fame (IT Hub), certificate    → js/fame.js, js/certificate.js
+ *   • Sir Uncle Dags' tutorials (G) + coach card → js/guide.js
  *
  * main.js only needs:  ctx.training = new TrainingCenter(ctx);
  *                      ctx.training.update(dt, t);   (in the loop)
@@ -17,6 +18,7 @@
  */
 import { Tweens, Sfx, injectCss, installDescriber } from './stationKit.js';
 import { VideoCall } from './videoCall.js';
+import { UncleDagsGuide } from './guide.js';
 
 const STATIONS = [
   { key: 'tv', path: './tv.js', name: 'AlorikaTV' },
@@ -47,6 +49,13 @@ export class TrainingCenter {
     });
     for (const prefix of ['tv:', 'crimp:', 'pcbuild:', 'duck:', 'fame:']) installDescriber(ctx, prefix);
     this.ready = Promise.all(STATIONS.map((s) => this.load(s)));
+    // Sir Uncle Dags' tutorials for every mechanic (if it fails, the game simply has no coach card)
+    try {
+      this.guide = new UncleDagsGuide(ctx, this);
+    } catch (err) {
+      console.error('[training] guide could not be created', err);
+      this.guide = null;
+    }
     // zone culling + perf overlay (optional module: if it fails, nothing else is affected)
     import('./perf.js')
       .then(({ ZoneCulling }) => {
@@ -56,11 +65,12 @@ export class TrainingCenter {
     ctx.bus.on('zone:changed', (zone) => {
       if (zone !== 'equipment' || this.announced || !ctx.state.started) return;
       this.announced = true;
+      if (this.guide && this.guide.store.auto) return; // Sir Uncle Dags gives the tour instead
       setTimeout(() => ctx.hud.toast('🔌 New here: the RJ45 Crimping Station and 🖥️ the PC Parts Lab. Click a bench to try them!', 'info', 5200), 900);
     });
   }
 
-  /** When Sir Marco talks to you from another room, his face pops up in a small call bubble. */
+  /** When Sir Uncle Dags talks to you from another room, his face pops up in a small call bubble. */
   setupRemoteCall() {
     const { ctx } = this;
     this.bubble = document.createElement('div');
@@ -70,6 +80,7 @@ export class TrainingCenter {
     this.remoteCall.attach(this.bubble);
     ctx.bus.on('voice:start', ({ speaker, mode, text, duration }) => {
       if (speaker !== 'marco' || mode !== 'phone' || this.call.active || !ctx.state.started) return;
+      if (this.guide && this.guide.visible) return; // his coach card is already on screen and talks instead
       clearTimeout(this.bubbleTimer);
       this.remoteCall.start(null, { instant: true });
       this.remoteCall.say(text, { hold: Math.max(1.5, duration - 0.5) });
@@ -114,6 +125,15 @@ export class TrainingCenter {
       } catch (err) {
         this.failed.add(s);
         console.error('[training] station update failed — station paused', err);
+      }
+    }
+    if (this.guide) {
+      try {
+        this.guide.update(dt, t);
+      } catch (err) {
+        console.error('[training] guide paused after an error', err);
+        this.guide.close();
+        this.guide = null;
       }
     }
     this.call.update(dt);

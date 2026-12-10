@@ -5,21 +5,29 @@
             "speaker": "pa",
             "name": "PA System",
             "group": "pa",
-            "text": "Attention, floor three. Whoever microwaved fish again: IT is coming for you.",
+            "text": "Good morning, and welcome to Alorika! IT Support Hub, floor three.",
             "file": "assets/voice/pa_welcome.mp3"
+        },
+        {
+            "id": "pa_fish",
+            "speaker": "pa",
+            "name": "PA System",
+            "group": "pa",
+            "text": "Attention, floor three. Whoever microwaved fish again: IT is coming for you.",
+            "file": "assets/voice/pa_fish.mp3"
         },
         {
             "id": "m_welcome",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "welcome",
-            "text": "Welcome to the IT Hub! I'm Sir Marco. Coffee is free. Mistakes are not.",
+            "text": "Welcome to Alorika, anak! I'm Sir Uncle Dags, your OJT mentor. Coffee is free. Mistakes are not.",
             "file": "assets/voice/m_welcome.mp3"
         },
         {
             "id": "m_mistake_1",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "mistake",
             "text": "Hoy! Unplug first, then remove. Basic lang 'yan!",
             "file": "assets/voice/m_mistake_1.mp3"
@@ -27,7 +35,7 @@
         {
             "id": "m_mistake_2",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "mistake",
             "text": "Wait, wait, wait! That's how we lose a port.",
             "file": "assets/voice/m_mistake_2.mp3"
@@ -35,7 +43,7 @@
         {
             "id": "m_mistake_3",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "mistake",
             "text": "Patience, OJT. Even servers need a breather.",
             "file": "assets/voice/m_mistake_3.mp3"
@@ -43,7 +51,7 @@
         {
             "id": "m_good_1",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "good",
             "text": "Nice! Clean work.",
             "file": "assets/voice/m_good_1.mp3"
@@ -51,7 +59,7 @@
         {
             "id": "m_good_2",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "good",
             "text": "Ayos! That's my trainee.",
             "file": "assets/voice/m_good_2.mp3"
@@ -59,7 +67,7 @@
         {
             "id": "m_good_3",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "good",
             "text": "Smooth. Very smooth.",
             "file": "assets/voice/m_good_3.mp3"
@@ -67,7 +75,7 @@
         {
             "id": "m_resolved",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "resolved",
             "text": "Ticket closed! Somewhere, a customer just stopped yelling.",
             "file": "assets/voice/m_resolved.mp3"
@@ -75,7 +83,7 @@
         {
             "id": "m_alldone",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "alldone",
             "text": "All tickets done? I'm buying the next coffee. Probably.",
             "file": "assets/voice/m_alldone.mp3"
@@ -83,7 +91,7 @@
         {
             "id": "m_poke_1",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "poke",
             "text": "Have you tried turning it off and on again? Joke lang. Mostly.",
             "file": "assets/voice/m_poke_1.mp3"
@@ -91,7 +99,7 @@
         {
             "id": "m_poke_2",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "poke",
             "text": "Check your phone, OJT. I type faster than I talk.",
             "file": "assets/voice/m_poke_2.mp3"
@@ -99,7 +107,7 @@
         {
             "id": "m_hint",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "hint",
             "text": "Psst. The glowing rings are not decorations.",
             "file": "assets/voice/m_hint.mp3"
@@ -107,7 +115,7 @@
         {
             "id": "m_coffee",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "coffee",
             "text": "Easy on the coffee! The last OJT vibrated through a wall.",
             "file": "assets/voice/m_coffee.mp3"
@@ -275,7 +283,7 @@
         {
             "id": "m_esd",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "esd",
             "text": "Strap on that ESD band. Static kills RAM faster than gossip kills a career.",
             "file": "assets/voice/m_esd.mp3"
@@ -283,7 +291,7 @@
         {
             "id": "m_ram",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "ram",
             "text": "Three beeps? That's the RAM begging for retirement.",
             "file": "assets/voice/m_ram.mp3"
@@ -291,7 +299,7 @@
         {
             "id": "m_cli",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "cli",
             "text": "Command line time! Type like a hacker in a movie.",
             "file": "assets/voice/m_cli.mp3"
@@ -299,7 +307,7 @@
         {
             "id": "m_tester",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "tester",
             "text": "The cable tester never lies. Cables do.",
             "file": "assets/voice/m_tester.mp3"
@@ -307,7 +315,7 @@
         {
             "id": "m_pro",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pro",
             "text": "Pro Mode? No hints, no mercy. I like your confidence.",
             "file": "assets/voice/m_pro.mp3"
@@ -315,7 +323,7 @@
         {
             "id": "m_idle",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "idle",
             "text": "Hoy, tickets don't fix themselves. Believe me, I've waited.",
             "file": "assets/voice/m_idle.mp3"
@@ -323,7 +331,7 @@
         {
             "id": "m_mistake_4",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "mistake",
             "text": "Ay naku! Read the steps, OJT.",
             "file": "assets/voice/m_mistake_4.mp3"
@@ -331,7 +339,7 @@
         {
             "id": "m_mistake_5",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "mistake",
             "text": "Careful! That's company property. And my sanity.",
             "file": "assets/voice/m_mistake_5.mp3"
@@ -339,7 +347,7 @@
         {
             "id": "m_good_4",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "good",
             "text": "Look at you, mini senior tech!",
             "file": "assets/voice/m_good_4.mp3"
@@ -347,7 +355,7 @@
         {
             "id": "m_tv",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "tv",
             "text": "That's our Alorika TV. Your tutorial videos will play here soon. No pressure!",
             "file": "assets/voice/m_tv.mp3"
@@ -355,7 +363,7 @@
         {
             "id": "cr_intro",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Welcome to the crimping station! Today we make cables, not excuses.",
             "file": "assets/voice/cr_intro.mp3"
@@ -363,7 +371,7 @@
         {
             "id": "cr_order",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Orange-white, orange, green-white, blue, blue-white, green, brown-white, brown. Sing it with me!",
             "file": "assets/voice/cr_order.mp3"
@@ -371,7 +379,7 @@
         {
             "id": "cr_strip",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Strip about one inch. Don't nick the copper. The copper has feelings.",
             "file": "assets/voice/cr_strip.mp3"
@@ -379,7 +387,7 @@
         {
             "id": "cr_crimp",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Now squeeze like you mean it! Click, click, ka-chunk!",
             "file": "assets/voice/cr_crimp.mp3"
@@ -387,7 +395,7 @@
         {
             "id": "cr_pass",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "All eight pins green! That cable is a work of art.",
             "file": "assets/voice/cr_pass.mp3"
@@ -395,7 +403,7 @@
         {
             "id": "cr_fail",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Hmm, the tester disagrees. Cut it off, we try again. That's how we learn!",
             "file": "assets/voice/cr_fail.mp3"
@@ -403,7 +411,7 @@
         {
             "id": "cr_split",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "crimp",
             "text": "Split pair! The tester says pass, but your network will cry.",
             "file": "assets/voice/cr_split.mp3"
@@ -411,7 +419,7 @@
         {
             "id": "pc_intro",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "This is our training rig. Take it apart, put it back, and please, no leftover screws.",
             "file": "assets/voice/pc_intro.mp3"
@@ -419,7 +427,7 @@
         {
             "id": "pc_paste",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "The entire tube?! One pea-sized dot. Not a whole sandwich.",
             "file": "assets/voice/pc_paste.mp3"
@@ -427,7 +435,7 @@
         {
             "id": "pc_shield",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "Ay, the I/O shield! Everybody forgets it once. Now you never will.",
             "file": "assets/voice/pc_shield.mp3"
@@ -435,7 +443,7 @@
         {
             "id": "pc_post",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "It POSTs! Listen to that beautiful single beep.",
             "file": "assets/voice/pc_post.mp3"
@@ -443,7 +451,7 @@
         {
             "id": "pc_fail",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "No display? Check the power cables. It's always the power cables.",
             "file": "assets/voice/pc_fail.mp3"
@@ -451,10 +459,34 @@
         {
             "id": "pc_teardown",
             "speaker": "marco",
-            "name": "Sir Marco",
+            "name": "Sir Uncle Dags",
             "group": "pclab",
             "text": "Every part on the mat! Now put it all back together.",
             "file": "assets/voice/pc_teardown.mp3"
+        },
+        {
+            "id": "pq_ring",
+            "speaker": "marco",
+            "name": "Sir Uncle Dags",
+            "group": "popquiz",
+            "text": "Pop quiz, OJT! Answer fast.",
+            "file": "assets/voice/pq_ring.mp3"
+        },
+        {
+            "id": "pq_late",
+            "speaker": "marco",
+            "name": "Sir Uncle Dags",
+            "group": "popquiz",
+            "text": "Too slow! The SLA just breached.",
+            "file": "assets/voice/pq_late.mp3"
+        },
+        {
+            "id": "ud_guide",
+            "speaker": "marco",
+            "name": "Sir Uncle Dags",
+            "group": "guide",
+            "text": "Stuck? Press G. Uncle Dags will show you how.",
+            "file": "assets/voice/ud_guide.mp3"
         }
     ]
 }

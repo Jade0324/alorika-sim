@@ -6,7 +6,7 @@ Updated 3 December 2026 (after round 4) to hand off the next round of work. **Re
 
 - **Base game:** a 3D office, tickets #101–#105, three modes (Guided, Pro, Live Shift), a phone HUD, scoring and a MySQL leaderboard with a localStorage fallback.
 - **Gemini's milestones:** game modes, quick-reply chat, cable tester, tickets #104/#105, PBR lighting and textures, Settings (volume channels, colour-blind LEDs, quality, Reduce Motion, FPS overlay), compass, combo, resume shift, fast-travel POIs, `InstancedMesh` LEDs and confetti, two-phase raycasting, touch thumbstick + gamepad + wake lock, an offline service worker, Live Shift chaos events (brownout, printer jam, CRAC overheat), customer mood, the Training Labs leaderboard, the #102 handmade-cable payoff and the notice corkboard.
-- **Claude's milestones:** 57 ElevenLabs voice lines with spatial audio and talking/blinking NPC faces (`VOICE.md`), 23 achievements, and the **Training Center**: Alorika TV (showreel, your own video tutorials with captions, **Tech Trivia**), the RJ45 Crimping Station, the PC Parts Lab (teardown, rebuild, POST, exploded view, Fault Hunt), Sir Marco's live 3D video call and his corner call bubble, **pop quizzes**, the **rubber-duck hunt**, the **Wall of Fame**, and **zone culling** with an FPS / draw-call overlay.
+- **Claude's milestones:** 57 ElevenLabs voice lines with spatial audio and talking/blinking NPC faces (`VOICE.md`), 23 achievements, and the **Training Center**: Alorika TV (showreel, your own video tutorials with captions, **Tech Trivia**), the RJ45 Crimping Station, the PC Parts Lab (teardown, rebuild, POST, exploded view, Fault Hunt), Sir Uncle Dags' live 3D video call and his corner call bubble, **pop quizzes**, the **rubber-duck hunt**, the **Wall of Fame**, and **zone culling** with an FPS / draw-call overlay.
 
 ### Done since the first roadmap
 
@@ -20,8 +20,8 @@ Settings panel · touch controls · resume shift · service worker · `Instanced
 |---|---|---|
 | **Record the real tutorials** (crimping, PC teardown, ticket walkthroughs) and drop them in `assets/videos/` with `.vtt` captions | The subject requirement: your own voices and faces. The TV, captions and theater mode are ready | `VIDEO.md`, `tools/build_playlist.php` |
 | **Your own trivia questions** | Quiz classmates on your own tutorials | `assets/trivia/custom-questions.json` (see `VIDEO.md`) |
-| **Voice the pop quiz** | Two Marco lines are already scripted (`pq_ring`, `pq_late`, about 30 credits). They play automatically once the MP3s exist | `php tools/generate_voices.php --only=pq_ring,pq_late --cost-per-char=0.5 --reserve=60` |
-| **Marco walks over** to the bench for demos | More alive than a video call | needs NPC path-walking in `rooms.js` (Gemini) |
+| **Voice the pop quiz** | Two Uncle Dags lines are already scripted (`pq_ring`, `pq_late`, about 30 credits). They play automatically once the MP3s exist | `php tools/generate_voices.php --only=pq_ring,pq_late --cost-per-char=0.5 --reserve=60` |
+| **Uncle Dags walks over** to the bench for demos | More alive than a video call | needs NPC path-walking in `rooms.js` (Gemini) |
 | **Vendor Three.js locally** (`js/vendor/`) | The service worker caches the CDN copy after the first visit, but a first-ever offline load still fails | `index.html` import map (Gemini) |
 | **Pause timers on `visibilitychange`** | Fair timing if the player switches tabs | `tickets.js` (Gemini) |
 
@@ -41,15 +41,15 @@ The free tier resets **25 Dec 2026** to 10,000 credits (about 158 left until the
 
 - **More barks:** add lines to `assets/voice/lines.json`, then run `php tools/generate_voices.php --cost-per-char=0.5`. The best candidates are Shift Mode and SLA warnings, chaos events, and patience barks.
 - **Sound effects** (`POST /v1/sound-generation`, `model_id: eleven_text_to_sound_v3`, `loop: true` for ambience): call-centre murmur loop, server-room hum loop, coffee brewing, printer jam. Generate them **offline** like the voices and ship the MP3s, with the procedural Web Audio sounds as fallback. They cost more than voice lines, so plan the budget.
-- **Speech-to-Text ("Scribe"):** hold **T** to ask Marco a question by voice. Needs a server proxy and costs credits per minute.
-- **Conversational AI agent:** a live voice conversation with Sir Marco. This is the biggest wow factor but needs a paid plan and a PHP endpoint that issues signed session URLs, so the API key never reaches the browser.
+- **Speech-to-Text ("Scribe"):** hold **T** to ask Uncle Dags a question by voice. Needs a server proxy and costs credits per minute.
+- **Conversational AI agent:** a live voice conversation with Sir Uncle Dags. This is the biggest wow factor but needs a paid plan and a PHP endpoint that issues signed session URLs, so the API key never reaches the browser.
 - **Free-tier caveats:** only *premade* voices work through the API (library voices return `402`), and the free plan requires attribution and doesn't allow commercial use. Check the current terms before publishing.
 
-### Claude API: "Ask Sir Marco anything" (free-form mentor chat)
+### Claude API: "Ask Sir Uncle Dags anything" (free-form mentor chat)
 
 Today the chat is scripted, with Gemini's quick replies on top. An LLM would let players ask real IT questions ("what's APIPA?", "why T568B?") and get in-character, short answers.
 
-- **Architecture:** add a `api/mentor.php` proxy using the official Anthropic PHP SDK. The key stays server-side in a git-ignored file, like the ElevenLabs key. The browser sends `{question, ticket, step, mistakes}`, and PHP adds a fixed system prompt (Sir Marco's persona, the game's ticket steps, a "keep it under 60 words, never give away Pro Mode answers" rule).
+- **Architecture:** add a `api/mentor.php` proxy using the official Anthropic PHP SDK. The key stays server-side in a git-ignored file, like the ElevenLabs key. The browser sends `{question, ticket, step, mistakes}`, and PHP adds a fixed system prompt (Sir Uncle Dags' persona, the game's ticket steps, a "keep it under 60 words, never give away Pro Mode answers" rule).
 - **Model:** `claude-opus-5-5` is the default and most capable choice. Use `output_config: {effort: "low"}` for snappy chat replies (its default effort is `medium`, and thinking can't be turned off). `claude-haiku-5-5` is the low-cost option ($0.10 / $0.50 per million input/output tokens vs $4 / $20 for Opus 5.5) if cost matters more than answer quality. That's your call.
 - **Prompt caching:** put the long, fixed persona and ticket reference first in the system prompt and the per-request game state last, so the fixed part is cached. Check `usage.cache_read_input_tokens` to confirm hits. Very short prompts won't cache (there's a model-dependent minimum length).
 - **Guardrails:** rate-limit per session in PHP (e.g. 20 questions per shift), cap the input length, and fall back to the scripted hint when the API is unavailable, the same pattern as the MySQL to localStorage fallback.
@@ -59,8 +59,8 @@ Today the chat is scripted, with Gemini's quick replies on top. An LLM would let
 
 | API | Use |
 |---|---|
-| **Web Speech: `speechSynthesis`** | Optional voice for long, dynamic text (LLM replies, Marco's full chat), next to the ElevenLabs barks |
-| **Web Speech: `SpeechRecognition`** (Chrome/Edge) | Voice commands such as "Hey Marco, hint", or typing CLI commands for #105 by voice |
+| **Web Speech: `speechSynthesis`** | Optional voice for long, dynamic text (LLM replies, Uncle Dags' full chat), next to the ElevenLabs barks |
+| **Web Speech: `SpeechRecognition`** (Chrome/Edge) | Voice commands such as "Hey Uncle Dags, hint", or typing CLI commands for #105 by voice |
 | **Gamepad API** | Controller support (left stick to walk, A to interact) |
 | **Vibration API** | Phone buzz on mistakes (mobile) |
 | **Screen Wake Lock** | Keeps the screen on during a classroom demo |
@@ -87,5 +87,5 @@ Today the chat is scripted, with Gemini's quick replies on top. An LLM would let
 - [ ] Play every station once on the target PC (real GPU) to check feel and frame rate (press the backquote key for the FPS overlay).
 - [ ] Record and add the video tutorials (see `VIDEO.md`).
 - [ ] Voice the two pop-quiz lines, and after the 25 Dec quota reset, the Shift Mode, SLA and chaos-event barks. (The sandboxed agent session could not reach api.elevenlabs.io, so run the tool yourself.)
-- [ ] Decide on the "Ask Sir Marco" LLM chat (needs an Anthropic API key and a model choice) and build `api/mentor.php`.
+- [ ] Decide on the "Ask Sir Uncle Dags" LLM chat (needs an Anthropic API key and a model choice) and build `api/mentor.php`.
 - [x] Settings panel (Gemini) and achievements (Claude).

@@ -1,7 +1,7 @@
 /**
- * videoCall.js — "Sir Marco is on a video call".
+ * videoCall.js — "Sir Uncle Dags is on a video call".
  *
- * Renders the real 3D Sir Marco at his IT Hub desk through a virtual webcam into a small
+ * Renders the real 3D Sir Uncle Dags at his IT Hub desk through a virtual webcam into a small
  * inset viewport (a scissored second pass right after the main render), with typed captions.
  * Stations attach the call window into their side panel and use say() for coaching / demos.
  * Voice clips (if generated) play through the voice layer: bus 'voice:play' { id }.
@@ -12,9 +12,9 @@ import { richText } from './stationKit.js';
 export class VideoCall {
   constructor(ctx) {
     this.ctx = ctx;
-    // far = 12 m: the "webcam" only needs Marco and the IT Hub behind him; the other rooms are frustum-culled
+    // far = 12 m: the "webcam" only needs Uncle Dags and the IT Hub behind him; the other rooms are frustum-culled
     this.camera = new THREE.PerspectiveCamera(30, 16 / 10, 0.05, 12);
-    this.camera.layers.enableAll(); // Marco's room may be zone-culled for the main camera (perf.js)
+    this.camera.layers.enableAll(); // Uncle Dags' room may be zone-culled for the main camera (perf.js)
     this.active = false;
     this.connected = false;
     this.startedAt = 0;
@@ -29,9 +29,9 @@ export class VideoCall {
     this.el.className = 'vcall';
     this.el.innerHTML = `
       <div class="vc-view">
-        <div class="vc-connecting"><div class="vc-avatar">SM</div><span>Calling Sir Marco&hellip;</span></div>
+        <div class="vc-connecting"><div class="vc-avatar">UD</div><span>Calling Sir Uncle Dags&hellip;</span></div>
       </div>
-      <div class="vc-top"><span class="vc-rec"></span><b>Sir Marco</b><span class="vc-role">Senior Tech &middot; video call</span><span class="vc-time">00:00</span></div>
+      <div class="vc-top"><span class="vc-rec"></span><b>Sir Uncle Dags</b><span class="vc-role">Senior Tech &middot; video call</span><span class="vc-time">00:00</span></div>
       <div class="vc-cap"></div>`;
     this.view = this.el.querySelector('.vc-view');
     this.cap = this.el.querySelector('.vc-cap');
@@ -145,7 +145,7 @@ export class VideoCall {
     const marco = this.marco();
     if (!marco) return;
 
-    // Webcam on top of Marco's monitor, looking back at his face.
+    // Webcam on top of Uncle Dags' monitor, looking back at his face.
     marco.head.getWorldPosition(this.head);
     const yaw = marco.group.rotation.y;
     const fx = Math.sin(yaw);

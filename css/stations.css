@@ -95,7 +95,7 @@ body.lab-mode #objective-card { opacity: 0; transform: translateX(-30px); pointe
 .lp-kv span { color: #9fb0d0; }
 .lp-kv b { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* ---------------- Sir Marco video call ---------------- */
+/* ---------------- Sir Uncle Dags video call ---------------- */
 .vcall { display: none; position: relative; margin: 0; }
 .vcall.show { display: block; }
 .vc-view {
@@ -314,7 +314,7 @@ body.lab-mode .ach-popup { left: 416px; }
 .perf-overlay.show { display: block; }
 .perf-overlay b { color: #5dffa0; }
 
-/* ---------------- Sir Marco's call bubble (he talks to you from another room) ---------------- */
+/* ---------------- Uncle Dags' call bubble (he talks to you from another room) ---------------- */
 .marco-bubble { position: fixed; left: 18px; bottom: 64px; width: 252px; z-index: 34; pointer-events: none; opacity: 0; transform: translateY(16px) scale(0.96); transform-origin: bottom left; transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.2); }
 .marco-bubble.show { opacity: 1; transform: none; }
 .marco-bubble .vc-view { height: 150px; border-radius: 16px; border-width: 5px; }
@@ -368,7 +368,7 @@ body.lab-mode .marco-bubble { display: none; }
 .tq-end h2 { margin: 0; font-size: 28px; }
 @media (max-width: 900px) { .tq-answers { grid-template-columns: 1fr; } .tvt-tabs { order: 3; } }
 
-/* ---------------- Sir Marco's pop quiz (popquiz.js), beside his call bubble ---------------- */
+/* ---------------- Uncle Dags' pop quiz (popquiz.js), beside his call bubble ---------------- */
 .pq-card { position: fixed; left: 282px; bottom: 64px; width: 372px; z-index: 34; padding: 12px 14px; border-radius: 16px; background: linear-gradient(160deg, rgba(14, 24, 52, 0.95), rgba(9, 16, 36, 0.95)); border: 1px solid rgba(53, 224, 255, 0.28); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); color: #e8f0ff; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; opacity: 0; transform: translateY(14px) scale(0.97); transform-origin: bottom left; pointer-events: none; transition: opacity 0.22s, transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1.2); }
 .pq-card.show { opacity: 1; transform: none; pointer-events: auto; }
 .pq-head { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }

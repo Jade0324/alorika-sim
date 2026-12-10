@@ -1,5 +1,5 @@
 {
-  "_help": "Your own Tech Trivia questions (Alorika TV → Tech Trivia, and Sir Marco's pop quizzes). Add objects to \"questions\" like _example: exactly 4 answers, the FIRST one is the correct answer (they are shuffled in the game). \"c\" is the category chip, \"why\" is shown after answering. Reload the page to use them. See VIDEO.md.",
+  "_help": "Your own Tech Trivia questions (Alorika TV → Tech Trivia, and Sir Uncle Dags' pop quizzes). Add objects to \"questions\" like _example: exactly 4 answers, the FIRST one is the correct answer (they are shuffled in the game). \"c\" is the category chip, \"why\" is shown after answering. Reload the page to use them. See VIDEO.md.",
   "_example": {
     "c": "My Tutorial",
     "q": "In my crimping video, how much jacket do we strip first?",

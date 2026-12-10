@@ -5,7 +5,7 @@
  * properly: I/O shield before the board, the golden triangle on the CPU, a pea-sized dot of
  * thermal paste, RAM in A2 + B2, GPU in the top x16 slot with its PCIe power, every cable home.
  * Then press power: debug LEDs, BIOS beeps and an OS that lists exactly what it detected.
- * Modes: Work (remove / install), Inspect (learn each part), Exploded view, Watch Sir Marco.
+ * Modes: Work (remove / install), Inspect (learn each part), Exploded view, Watch Sir Uncle Dags.
  */
 import * as THREE from 'three';
 import {
@@ -146,7 +146,7 @@ const BUILD_PLAN = [
   ['power', 'Moment of truth… power on!']
 ];
 
-// Fault Hunt: Sir Marco quietly breaks one thing, you diagnose it from the symptoms.
+// Fault Hunt: Sir Uncle Dags quietly breaks one thing, you diagnose it from the symptoms.
 const FAULTS = [
   { id: 'eps', story: 'Ken’s PC will not boot after Facilities “tidied the cables”.', fix: 'The **EPS 8-pin CPU power** cable was unplugged.', apply: (pc) => pc.forceCable('eps', false) },
   { id: 'pcie', story: 'Mika says her PC turns on but shows a weird message.', fix: 'The **PCIe power** cable to the graphics card was unplugged.', apply: (pc) => pc.forceCable('pcie', false) },
@@ -1500,7 +1500,7 @@ export class PcBuilder {
       </div>
       <div class="fp-pool">${pool || '<span class="lp-note good">All four plugs are on the header.</span>'}</div>
       <p class="lp-note">LED plugs have a <b>+</b> side (the coloured wire): <b>+</b> goes on the <b>+</b> pin. Switches work either way round. Click a plug on the header to pull it off again.</p>
-      <div class="lp-row"><button class="lp-btn accent" data-act="fp:done" ${done ? '' : 'disabled'}>✔ Done</button><button class="lp-btn ghost small" data-act="fp:help">🤝 Ask Sir Marco (−15)</button><button class="lp-btn ghost small" data-act="drop" style="margin-left:auto">Put it down</button></div>`;
+      <div class="lp-row"><button class="lp-btn accent" data-act="fp:done" ${done ? '' : 'disabled'}>✔ Done</button><button class="lp-btn ghost small" data-act="fp:help">🤝 Ask Sir Uncle Dags (−15)</button><button class="lp-btn ghost small" data-act="drop" style="margin-left:auto">Put it down</button></div>`;
   }
 
   /** Power-on self test: what a real board would do with this exact build. */
@@ -1590,7 +1590,7 @@ export class PcBuilder {
     this.render();
   }
 
-  /** Sir Marco quietly breaks one thing; you diagnose it from the symptoms and fix it. */
+  /** Sir Uncle Dags quietly breaks one thing; you diagnose it from the symptoms and fix it. */
   startFaultHunt(forceId = null) {
     this.resetRig();
     const pool = FAULTS.filter((f) => f.id !== this.lastFault);
@@ -1878,14 +1878,14 @@ export class PcBuilder {
   }
 
   /* ================================================================ */
-  /* Demo: Sir Marco does a full teardown + rebuild                    */
+  /* Demo: Sir Uncle Dags does a full teardown + rebuild                    */
   /* ================================================================ */
 
   async runDemo() {
     const token = ++this.demoToken;
     const live = () => token === this.demoToken && this.active;
     if (this.exploded) await this.toggleExploded(false);
-    // Marco always starts from a healthy, running PC
+    // Uncle Dags always starts from a healthy, running PC
     if (!PART_IDS.every((p) => this.installed(p)) || this.state.os !== 'desktop') this.resetRig();
     this.demoToken = token;
     this.tab = 'work';
@@ -2219,8 +2219,8 @@ export class PcBuilder {
       <div class="lp-row">${quick}</div>
       <div class="lp-h" style="margin-top:12px">${building ? 'Build checklist' : 'Teardown checklist'}</div>
       <div class="pc-checks">${items}</div>
-      <div class="lp-row stretch" style="margin-top:12px"><button class="lp-btn accent" data-act="demo">👀 Watch Sir Marco do it</button></div>
-      <div class="lp-row stretch"><button class="lp-btn danger" data-act="faulthunt">🕵️ Fault Hunt: Marco breaks it, you fix it</button></div>
+      <div class="lp-row stretch" style="margin-top:12px"><button class="lp-btn accent" data-act="demo">👀 Watch Sir Uncle Dags do it</button></div>
+      <div class="lp-row stretch"><button class="lp-btn danger" data-act="faulthunt">🕵️ Fault Hunt: Uncle Dags breaks it, you fix it</button></div>
       <div class="lp-row"><button class="lp-btn ghost small" data-act="reset">↺ Reset the rig</button><button class="lp-btn ghost small" data-act="exit" style="margin-left:auto">Exit bench <kbd>Esc</kbd></button></div>
       <p class="lp-note">Tip: hover anything to see if it can come out yet (🔒 tells you what is in the way). <kbd>X</kbd> toggles the exploded view.</p>`;
   }
@@ -2291,7 +2291,7 @@ export class PcBuilder {
   }
 
   demoHtml() {
-    return `<div class="pc-demo"><p class="lp-lead">👀 <b>Sir Marco is servicing the PC.</b> Watch the order: safety first, then cables before parts, and the I/O shield before the board.</p>
+    return `<div class="pc-demo"><p class="lp-lead">👀 <b>Sir Uncle Dags is servicing the PC.</b> Watch the order: safety first, then cables before parts, and the I/O shield before the board.</p>
       <div class="cr-hold-bar"><div class="cr-hold-fill" style="width:${this.demoProgress()}%"></div></div></div>
       <div class="lp-row stretch"><button class="lp-btn ghost" data-act="stopdemo">⏹ Stop demo, let me try</button></div>`;
   }

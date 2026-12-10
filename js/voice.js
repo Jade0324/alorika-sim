@@ -24,9 +24,9 @@ const AGENT_SEATS = [
 ];
 const EMPLOYEE_OF_TICKET = { '101': 'jessa', '102': 'paolo', '103': 'grace', '104': 'mika', '105': 'ken' };
 const TICKET_OF_SPEAKER = { jessa: '101', paolo: '102', mika: '104', ken: '105' };
-// Marco comments when the tracked ticket *enters* one of these steps (instead of a generic "good").
+// Uncle Dags comments when the tracked ticket *enters* one of these steps (instead of a generic "good").
 const STEP_LINES = { '104:esd': 'esd', '105:terminal': 'cli' };
-// Marco reacts to these toast messages from the gameplay layer.
+// Uncle Dags reacts to these toast messages from the gameplay layer.
 const TOAST_LINES = [
   { re: /3 short beeps|DRAM failure/i, group: 'ram', cooldown: 60 },
   { re: /cable tester/i, group: 'tester', cooldown: 90 }
@@ -127,7 +127,8 @@ export class VoiceDirector {
       if (!this.greeted) {
         this.greeted = true;
         this.play({ id: 'pa_welcome' });
-        this.play({ group: 'welcome', speaker: 'marco' });
+        const guide = this.ctx.training && this.ctx.training.guide;
+        if (!(guide && guide.willWelcome())) this.play({ group: 'welcome', speaker: 'marco' });
         // Pro Mode is chosen before the shift starts; react once the welcome has played.
         setTimeout(() => {
           if (this.ctx.tickets.isPro) this.play({ group: 'pro', speaker: 'marco' });
@@ -154,6 +155,10 @@ export class VoiceDirector {
 
     bus.on('zone:changed', (zone) => {
       if (zone === 'equipment' && !this.zonesSeen.has(zone) && this.ctx.state.started) this.play({ id: 'pa_2' });
+      if ((zone === 'cubicleA' || zone === 'cubicleB') && !this.zonesSeen.has('cubicles') && this.ctx.state.started) {
+        this.zonesSeen.add('cubicles');
+        this.play({ id: 'pa_fish', cooldown: 600 });
+      }
       this.zonesSeen.add(zone);
     });
 
@@ -214,7 +219,7 @@ export class VoiceDirector {
     else if (Math.random() < 0.55) this.play({ group: 'good', speaker: 'marco', cooldown: 10 });
   }
 
-  /** Marco nags (once in a while) if the player stalls on a step for ~2 minutes. */
+  /** Uncle Dags nags (once in a while) if the player stalls on a step for ~2 minutes. */
   checkIdle(now) {
     const { state, tickets } = this.ctx;
     const t = tickets.tracked;
@@ -355,7 +360,7 @@ export class VoiceDirector {
     gain.connect(analyser);
     item.analyser = analyser;
     item.wave = new Uint8Array(analyser.fftSize);
-    // lip-sync the speaker's 3D head in person *and* on the phone (Sir Marco's video call shows it)
+    // lip-sync the speaker's 3D head in person *and* on the phone (Sir Uncle Dags' video call shows it)
     item.head = mode === 'pa' ? null : this.headOf(speaker) || (item.at ? this.headNear(item.at) : null);
     item.source = src;
     item.pos = mode === 'space' ? pos : null;
@@ -470,6 +475,12 @@ export class VoiceDirector {
       head.userData.mouth = mouth;
       head.userData.eyes = head.children.filter((c) => c.isMesh && c.geometry && c.geometry.type === 'SphereGeometry' && Math.abs((c.geometry.parameters?.radius || 0) - 0.015) < 1e-3);
       head.userData.blinkAt = now + 1 + Math.random() * 5;
+      if (n.name === 'marco') {
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.017, 0.016), new THREE.MeshStandardMaterial({ color: 0x302a29, roughness: 0.9 }));
+        stache.position.set(0, -0.043, 0.111);
+        stache.raycast = () => {};
+        head.add(stache);
+      }
     }
   }
 
@@ -483,6 +494,17 @@ export class VoiceDirector {
       for (const e of h.userData.eyes) e.scale.y = shut ? 0.15 : 1;
       if (now > h.userData.blinkAt + 0.13) h.userData.blinkAt = now + 2.2 + Math.random() * 4.5;
     }
+  }
+
+  /** 0…1 loudness of the line a speaker is saying right now (the guide's cartoon lip-syncs to it). */
+  levelOf(speaker) {
+    const item = this.current;
+    if (!item || !item.analyser || !item.clip || item.clip.speaker !== speaker) return 0;
+    if (!this.levelWave) this.levelWave = new Uint8Array(item.analyser.fftSize);
+    item.analyser.getByteTimeDomainData(this.levelWave);
+    let sum = 0;
+    for (const v of this.levelWave) sum += (v - 128) * (v - 128);
+    return Math.min(1, (Math.sqrt(sum / this.levelWave.length) / 128) * 4.5);
   }
 
   /** Nods the speaker's head with the loudness of the voice (cheap lip-sync stand-in). */
@@ -503,9 +525,10 @@ export class VoiceDirector {
   /* ---------------- captions ---------------- */
 
   showCaption(clip, mode, nameOverride = null) {
-    // during Sir Marco's video call the call window already shows what he says
+    // during Sir Uncle Dags' video call the call window already shows what he says
     const tc = this.ctx.training;
     if (clip.speaker === 'marco' && tc && [tc.call, tc.remoteCall].some((c) => c && c.active)) return;
+    if (clip.speaker === 'marco' && tc && tc.guide && tc.guide.visible) return;
     const icon = mode === 'phone' ? '📱' : mode === 'pa' ? '📢' : '💬';
     this.caption.querySelector('.vc-icon').textContent = icon;
     const name = this.caption.querySelector('.vc-name');
@@ -575,6 +598,7 @@ export class VoiceDirector {
   updateAmbientAgents() {
     const { state, workbench, camera } = this.ctx;
     if (!this.enabled || !state.started || state.modalOpen || workbench.active || this.current) return;
+    if (this.ctx.training && this.ctx.training.guide && this.ctx.training.guide.speaking) return;
     const now = performance.now() / 1000;
     if (now < this.nextAmbientAt) return;
     const seats = Array.isArray(this.ctx.world.npcs)

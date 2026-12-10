@@ -1,0 +1,197 @@
+/* guide.css — Sir Uncle Dags' tutorial card, spotlight, pin and library (js/guide.js). */
+
+/* ---------------- coach card ---------------- */
+.ud-card {
+  position: fixed; left: 18px; bottom: 64px; z-index: 86;
+  width: min(470px, calc(100vw - 36px));
+  display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: start;
+  padding: 12px 14px 12px 12px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(20, 33, 64, 0.96), rgba(9, 17, 35, 0.96));
+  border: 1px solid rgba(53, 224, 255, 0.28);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 122, 0, 0.08) inset;
+  color: #e8efff; font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translateY(18px) scale(0.97); transform-origin: bottom left;
+  transition: opacity 0.25s, transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.2), visibility 0.25s;
+}
+.ud-card.show { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+body.lab-mode .ud-card { left: auto; right: 18px; bottom: 104px; transform-origin: bottom right; }
+
+.ud-av { position: relative; width: 104px; height: 104px; }
+.ud-av .ud-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35)); }
+.ud-av-sm { width: 64px; height: 64px; flex: none; }
+
+/* idle life: gentle breathing; talking: head bob + glowing ring */
+.ud-head { transform-box: fill-box; transform-origin: 50% 85%; animation: udBreathe 3.6s ease-in-out infinite; }
+.ud-av.talking .ud-head { animation: udTalk 0.42s ease-in-out infinite alternate; }
+.ud-ring { transition: stroke 0.2s, stroke-width 0.2s; }
+.ud-av.talking .ud-ring { stroke: #ff9a2e; stroke-width: 4; }
+.ud-steam { animation: udSteam 2.4s ease-in-out infinite; }
+@keyframes udBreathe { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(0.8px) rotate(-1deg); } }
+@keyframes udTalk { from { transform: translateY(0) rotate(-1.6deg); } to { transform: translateY(-1.2px) rotate(1.6deg); } }
+@keyframes udSteam { 0%, 100% { opacity: 0.15; transform: translateY(2px); } 50% { opacity: 0.7; transform: translateY(-2px); } }
+
+/* face parts per mood */
+.ud-open { transform-box: fill-box; transform-origin: 50% 20%; transform: scaleY(0.3); }
+.ud-eyes-happy, .ud-wink, .ud-grin, .ud-flat, .ud-open { display: none; }
+.ud-eye { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 0.06s; }
+.ud-av.blink .ud-eye { transform: scaleY(0.12); }
+.ud-brow { transform-box: fill-box; transform-origin: 50% 50%; transition: transform 0.25s; }
+
+.ud-av[data-mood="happy"] .ud-smile { display: none; }
+.ud-av[data-mood="happy"] .ud-grin { display: inline; }
+.ud-av[data-mood="proud"] .ud-eyes { display: none; }
+.ud-av[data-mood="proud"] .ud-eyes-happy { display: inline; }
+.ud-av[data-mood="proud"] .ud-smile { display: none; }
+.ud-av[data-mood="proud"] .ud-grin { display: inline; }
+.ud-av[data-mood="wink"] .ud-eye-r { display: none; }
+.ud-av[data-mood="wink"] .ud-wink { display: inline; }
+.ud-av[data-mood="wink"] .ud-brow-l { transform: translateY(-1.5px) rotate(-6deg); }
+.ud-av[data-mood="surprised"] .ud-brow { transform: translateY(-3.5px); }
+.ud-av[data-mood="surprised"] .ud-smile { display: none; }
+.ud-av[data-mood="surprised"] .ud-open { display: inline; transform: scaleY(0.9); }
+.ud-av[data-mood="stern"] .ud-brow-l { transform: translateY(1.5px) rotate(12deg); }
+.ud-av[data-mood="stern"] .ud-brow-r { transform: translateY(1.5px) rotate(-12deg); }
+.ud-av[data-mood="stern"] .ud-smile { display: none; }
+.ud-av[data-mood="stern"] .ud-flat { display: inline; }
+/* while speaking the mouth opens and closes with the voice */
+.ud-av.talking .ud-smile, .ud-av.talking .ud-grin, .ud-av.talking .ud-flat { display: none; }
+.ud-av.talking .ud-open { display: inline; }
+
+.ud-quip {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 6px);
+  max-width: 220px; width: max-content; padding: 6px 10px; border-radius: 12px;
+  background: #fff; color: #13234a; font-weight: 700; font-size: 12.5px; line-height: 1.3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.25s;
+}
+.ud-quip::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #fff; }
+.ud-quip.show { opacity: 1; transform: translate(-50%, 0); }
+
+.ud-main { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ud-top { display: flex; align-items: center; gap: 7px; }
+.ud-name { color: #35e0ff; font-size: 13.5px; letter-spacing: 0.2px; white-space: nowrap; }
+.ud-role { font-size: 11px; font-weight: 700; color: #ffb366; padding: 2px 7px; border-radius: 999px; background: rgba(255, 122, 0, 0.14); white-space: nowrap; }
+.ud-sp { flex: 1; }
+.ud-ico {
+  width: 28px; height: 28px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06); color: #e8efff; font-size: 13px; cursor: pointer; display: grid; place-items: center; padding: 0;
+}
+.ud-ico:hover { background: rgba(255, 255, 255, 0.14); }
+.ud-ico.off { opacity: 0.6; }
+
+.ud-title { display: flex; align-items: center; gap: 7px; font-size: 15.5px; color: #fff; }
+.ud-icon { font-size: 17px; }
+.ud-count { margin-left: auto; font-size: 11.5px; font-weight: 700; color: #9fb0d0; }
+.ud-text { min-height: 40px; color: #dbe5fb; }
+.ud-text b { color: #fff; }
+.ud-text code { font: 600 12.5px Consolas, monospace; padding: 1px 5px; border-radius: 5px; background: rgba(53, 224, 255, 0.12); color: #9ff0ff; }
+.ud-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: #35e0ff; animation: udCaret 0.7s steps(1) infinite; }
+@keyframes udCaret { 50% { opacity: 0; } }
+
+.ud-task {
+  display: none; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 11px;
+  background: rgba(255, 122, 0, 0.12); border: 1px dashed rgba(255, 154, 46, 0.6); color: #ffd2a3; font-weight: 700; font-size: 13px;
+  animation: udTaskPulse 1.6s ease-in-out infinite;
+}
+.ud-card.has-task .ud-task { display: flex; }
+.ud-card.task-done .ud-task { animation: none; background: rgba(46, 240, 122, 0.14); border: 1px solid rgba(46, 240, 122, 0.65); color: #9dffc4; }
+.ud-card.task-done .ud-task-ico { display: none; }
+@keyframes udTaskPulse { 50% { border-color: rgba(255, 154, 46, 1); box-shadow: 0 0 14px rgba(255, 154, 46, 0.25); } }
+
+.ud-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.ud-dots { display: flex; gap: 5px; margin-right: auto; }
+.ud-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+.ud-dots i.done { background: #35e0ff; }
+.ud-dots i.on { background: #ff9a2e; width: 18px; border-radius: 4px; }
+.ud-skip { border: 0; background: none; color: #9fb0d0; font: 600 12.5px "Segoe UI", system-ui, sans-serif; cursor: pointer; padding: 6px 4px; }
+.ud-skip:hover { color: #fff; text-decoration: underline; }
+.ud-next {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 10px; border: 0; cursor: pointer;
+  background: linear-gradient(135deg, #1450d8, #2f6bff); color: #fff; font: 700 13px "Segoe UI", system-ui, sans-serif;
+}
+.ud-next:hover { filter: brightness(1.12); }
+.ud-next-fill { position: absolute; inset: 0; background: rgba(255, 255, 255, 0.2); transform-origin: left; transform: scaleX(0); pointer-events: none; }
+.ud-next span, .ud-next kbd { position: relative; }
+.ud-next kbd { font: 700 10px "Segoe UI", system-ui, sans-serif; padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(255, 255, 255, 0.25); }
+
+/* keep the rest of the HUD out from under the card */
+body.ud-on .marco-bubble { display: none; }
+body.ud-on:not(.lab-mode) .status-pills { bottom: calc(64px + var(--ud-h, 170px) + 12px); }
+body.ud-on:not(.lab-mode) .ach-popup { bottom: calc(64px + var(--ud-h, 170px) + 12px); }
+
+/* ---------------- spotlight + pin ---------------- */
+.ud-spot {
+  position: fixed; z-index: 87; pointer-events: none; border-radius: 14px;
+  border: 3px solid #ff9a2e; box-shadow: 0 0 0 4px rgba(255, 154, 46, 0.22), 0 0 26px rgba(255, 154, 46, 0.55);
+  opacity: 0; transition: opacity 0.2s, left 0.25s, top 0.25s, width 0.25s, height 0.25s;
+}
+.ud-spot.show { opacity: 1; animation: udSpot 1.3s ease-in-out infinite; }
+@keyframes udSpot { 50% { box-shadow: 0 0 0 9px rgba(255, 154, 46, 0.08), 0 0 34px rgba(255, 154, 46, 0.75); } }
+
+.ud-pin {
+  position: fixed; left: 0; top: 0; z-index: 33; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  color: #fff; font: 700 12.5px "Segoe UI", system-ui, sans-serif; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  opacity: 0; transition: opacity 0.2s;
+}
+.ud-pin.show { opacity: 1; }
+.ud-pin-lbl { order: 1; padding: 4px 10px; border-radius: 999px; background: rgba(11, 23, 48, 0.9); border: 2px solid #ff9a2e; white-space: nowrap; }
+.ud-pin-dist { order: 2; font-size: 11px; color: #ffd2a3; }
+.ud-pin-arrow { order: 3; color: #ff9a2e; font-size: 18px; line-height: 1; animation: udBounce 0.9s ease-in-out infinite alternate; }
+.ud-pin.edge .ud-pin-arrow { order: 0; animation: none; }
+@keyframes udBounce { to { transform: translateY(5px); } }
+
+/* ---------------- HUD button ---------------- */
+.ud-hud-btn { border-color: rgba(255, 154, 46, 0.55); }
+.ud-hud-btn svg { stroke: #ffb366; }
+
+/* ---------------- library ---------------- */
+#ud-library { z-index: 82; }
+.ud-lib-card { width: min(860px, 100%); padding: 20px 22px; }
+.ud-lib-head { display: flex; align-items: center; gap: 14px; }
+.ud-lib-hd { flex: 1; min-width: 0; }
+.ud-lib-hd h2 { margin: 0; font-size: 21px; color: #fff; }
+.ud-lib-hd p { margin: 3px 0 0; color: #9fb0d0; font-size: 13.5px; }
+.ud-lib-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 14px 0 6px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); }
+.ud-lib-opts .lp-btn { margin-left: auto; }
+.ud-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: #dbe5fb; font-size: 13.5px; font-weight: 600; }
+.ud-switch small { color: #9fb0d0; font-weight: 500; }
+.ud-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.ud-switch i { position: relative; width: 36px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); transition: background 0.2s; flex: none; }
+.ud-switch i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.ud-switch input:checked + i { background: #19c2b5; }
+.ud-switch input:checked + i::after { transform: translateX(16px); }
+.ud-switch input:focus-visible + i { outline: 2px solid #35e0ff; outline-offset: 2px; }
+.ud-lib-groups section { margin-top: 12px; }
+.ud-lib-groups h4 { margin: 0 0 7px; font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; color: #35e0ff; }
+.ud-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; }
+.ud-lib-item {
+  display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer;
+  padding: 9px 11px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05); color: #e8efff; font: inherit;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.ud-lib-item:hover { background: rgba(47, 107, 255, 0.22); border-color: rgba(53, 224, 255, 0.45); transform: translateY(-1px); }
+.ud-lib-item .i { font-size: 21px; width: 26px; text-align: center; flex: none; }
+.ud-lib-item .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ud-lib-item b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ud-lib-item small { font-size: 11.5px; color: #9fb0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ud-lib-item em { font-style: normal; font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(255, 122, 0, 0.2); color: #ffb366; }
+.ud-lib-item.seen em { background: rgba(46, 240, 122, 0.14); color: #7dffb0; }
+.ud-lib-foot { margin: 14px 0 0; text-align: center; color: #9fb0d0; font-size: 12px; }
+.ud-lib-foot kbd, .ud-hint kbd { font: 700 11px "Segoe UI", system-ui, sans-serif; }
+
+/* ---------------- small screens, touch, reduced motion ---------------- */
+@media (max-width: 640px) {
+  .ud-card { grid-template-columns: 72px 1fr; gap: 9px; padding: 10px; font-size: 13px; }
+  .ud-av { width: 72px; height: 72px; }
+  .ud-role { display: none; }
+}
+@media (pointer: coarse) {
+  .ud-card { bottom: 160px; }
+  body.ud-on:not(.lab-mode) .status-pills, body.ud-on:not(.lab-mode) .ach-popup { bottom: calc(160px + var(--ud-h, 170px) + 12px); }
+}
+body.reduce-motion .ud-card, body.reduce-motion .ud-quip { transition: opacity 0.2s; transform: none; }
+body.reduce-motion .ud-head, body.reduce-motion .ud-steam, body.reduce-motion .ud-pin-arrow, body.reduce-motion .ud-spot.show, body.reduce-motion .ud-task { animation: none; }
+body.perf-lite .ud-card { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }

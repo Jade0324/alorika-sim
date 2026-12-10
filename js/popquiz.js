@@ -1,13 +1,13 @@
 /**
- * popquiz.js — Sir Marco's surprise pop quizzes (Claude's lane, see COLLAB.md §6).
+ * popquiz.js — Sir Uncle Dags' surprise pop quizzes (Claude's lane, see COLLAB.md §6).
  *
- * Every few minutes of free roaming, Sir Marco "calls": his face pops up in the corner bubble and
+ * Every few minutes of free roaming, Sir Uncle Dags "calls": his face pops up in the corner bubble and
  * ONE quick question from the Tech Trivia bank appears beside it. Press 1-4 (or click/tap) within
  * 15 s. Right answers build a streak; a wrong answer shows the one-line "why", so it still teaches.
  * Not answering is fine: he hangs up, and it does not count against you (he called *you*).
  *
  * It never interrupts anything: no calls during a workbench, a modal, the phone, the TV theater,
- * a lab video call, or while Marco is already talking, and the countdown only runs while you are
+ * a lab video call, or while Uncle Dags is already talking, and the countdown only runs while you are
  * free. If something opens mid-question, he hangs up and the question does not count. 🔕 on the
  * card turns pop quizzes off; the Tech Trivia lobby on Alorika TV turns them back on.
  *
@@ -20,7 +20,7 @@ const STORE = 'alorika_sim_popquiz';
 const TIME = 15;
 const FIRST_CALL = [75, 115]; // seconds of free roaming before the first call
 const BETWEEN = [150, 270]; // seconds between calls
-const OPENERS = ['Pop quiz, OJT! 📞', 'Quick one while you walk…', 'Sir Marco here. Quiz time! 😏', 'Hoy! Answer this, quick.', 'Coffee-break question ☕', 'No Googling. 👀'];
+const OPENERS = ['Pop quiz, OJT! 📞', 'Quick one while you walk…', 'Sir Uncle Dags here. Quiz time! 😏', 'Hoy! Answer this, quick.', 'Coffee-break question ☕', 'No Googling. 👀'];
 const KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 };
 
 const rand = ([a, b]) => a + Math.random() * (b - a);
@@ -67,7 +67,7 @@ export class PopQuiz {
     this.card = document.createElement('div');
     this.card.className = 'pq-card';
     this.card.setAttribute('role', 'dialog');
-    this.card.setAttribute('aria-label', 'Pop quiz from Sir Marco');
+    this.card.setAttribute('aria-label', 'Pop quiz from Sir Uncle Dags');
     document.body.appendChild(this.card);
     this.card.addEventListener('click', (e) => {
       const b = e.target.closest('[data-pq]');
@@ -92,10 +92,11 @@ export class PopQuiz {
     if (!ctx.state.started || ctx.state.modalOpen || document.hidden) return true;
     if (ctx.workbench && (ctx.workbench.active || ctx.workbench.returning)) return true;
     if (ctx.phone && ctx.phone.isOpen) return true;
+    if (center.guide && center.guide.visible) return true; // he is already teaching you something
     return !!(center.call && center.call.active);
   }
 
-  /** Free to take a call: not busy, and Marco is not already on the line. */
+  /** Free to take a call: not busy, and Uncle Dags is not already on the line. */
   canCall() {
     return !this.busy() && !(this.center.remoteCall && this.center.remoteCall.active);
   }
@@ -206,7 +207,7 @@ export class PopQuiz {
       return;
     }
     if (this.busy()) {
-      this.close(); // a modal / workbench / phone opened: Marco hangs up, no harm done
+      this.close(); // a modal / workbench / phone opened: Uncle Dags hangs up, no harm done
       return;
     }
     if (this.state === 'asking') {
@@ -244,7 +245,7 @@ export class PopQuiz {
     this.card.innerHTML = `
       <div class="pq-head">
         <span class="pq-cat">${escapeHtml(c.c)}</span>
-        <span class="pq-title">📞 Sir Marco's pop quiz</span>
+        <span class="pq-title">📞 Sir Uncle Dags' pop quiz</span>
         <span class="pq-streak">${s.streak >= 2 ? `🔥 ${s.streak} in a row` : s.right ? `✔ ${s.right}` : ''}</span>
         <button type="button" class="pq-off" data-pq="off" title="No more pop quizzes" aria-label="Turn pop quizzes off">🔕</button>
       </div>

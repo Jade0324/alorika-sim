@@ -143,7 +143,7 @@ export class Certificate {
     g.fillStyle = '#3b4763';
     g.font = `24px ${SERIF}`;
     g.fillText(v.tickets ? `resolved ${v.tickets} of ${v.ticketTotal || 5} support tickets and trained at the Alorika IT Hub labs` : 'has started on-the-job training at the Alorika IT Hub and its labs', W / 2, 566);
-    g.fillText('under the supervision of Sir Marco, Senior Tech.', W / 2, 600);
+    g.fillText('under the supervision of Sir Uncle Dags, Senior Tech.', W / 2, 600);
     g.fillStyle = GOLD;
     g.font = `700 30px ${SERIF}`;
     g.fillText(`Rank: ${this.rank(v)}`, W / 2, 652);
@@ -192,13 +192,13 @@ export class Certificate {
       g.stroke();
     }
     g.fillStyle = NAVY;
-    g.font = `52px ${SCRIPT}`;
-    g.fillText('Sir Marco', 380, sigY - 14);
+    g.font = `46px ${SCRIPT}`;
+    g.fillText('Sir Uncle Dags', 380, sigY - 14);
     g.font = `600 30px ${SERIF}`;
     g.fillText(v.date, W - 380, sigY - 18);
     g.fillStyle = '#5b6b8c';
     g.font = `600 17px ${SANS}`;
-    g.fillText('SIR MARCO · SENIOR TECH, IT HUB', 380, sigY + 30);
+    g.fillText('SIR UNCLE DAGS · SENIOR TECH, IT HUB', 380, sigY + 30);
     g.fillText('DATE', W - 380, sigY + 30);
 
     // gold seal

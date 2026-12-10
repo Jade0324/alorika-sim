@@ -3,8 +3,8 @@
  *
  * Make a Cat6 patch cable end to end:
  *   cut → strip → untwist → arrange (T568B / T568A) → trim → insert → crimp → (other end) → test
- * with a live 3D cable end (modelled 3× real size so the wires are readable), Sir Marco on a
- * video call, three modes (Watch Sir Marco · Practice · Challenge) and a cable tester that
+ * with a live 3D cable end (modelled 3× real size so the wires are readable), Sir Uncle Dags on a
+ * video call, three modes (Watch Sir Uncle Dags · Practice · Challenge) and a cable tester that
  * catches opens, reversed ends, miswires and the sneaky split pair.
  */
 import * as THREE from 'three';
@@ -1250,7 +1250,7 @@ export class CrimpStation {
     }
   }
 
-  /** Marco finishes the current end perfectly (used by the demo and "let Marco do it"). */
+  /** Uncle Dags finishes the current end perfectly (used by the demo and "let Uncle Dags do it"). */
   async autoEnd(token) {
     const s = this.session;
     const e = this.end;
@@ -1743,11 +1743,11 @@ export class CrimpStation {
       ${card('crossover', '🔀 Crossover (T568B ↔ T568A)', 'Old-school switch ↔ switch link. Advanced: the ends are different!')}
       <div class="lp-h" style="margin-top:14px">2 · How do you want to learn?</div>
       <div class="cr-modes">
-        <button type="button" class="lp-btn accent" data-act="start:demo">👀 Watch Sir Marco</button>
+        <button type="button" class="lp-btn accent" data-act="start:demo">👀 Watch Sir Uncle Dags</button>
         <button type="button" class="lp-btn" data-act="start:practice">🛠 Practice</button>
         <button type="button" class="lp-btn danger" data-act="start:challenge">⏱ Challenge</button>
       </div>
-      <p class="lp-note"><b>Practice</b>: Marco checks each step and shows the colour chart. <b>Challenge</b>: no chart, tighter zones, and mistakes only show up on the tester. Just like real life.</p>
+      <p class="lp-note"><b>Practice</b>: Uncle Dags checks each step and shows the colour chart. <b>Challenge</b>: no chart, tighter zones, and mistakes only show up on the tester. Just like real life.</p>
       <div class="lp-card cr-ref">
         <div class="lp-h">T568B cheat sheet</div>
         ${this.chartHtml('B')}
@@ -1764,7 +1764,7 @@ export class CrimpStation {
   }
 
   demoHtml() {
-    return `<p class="lp-lead">👀 <b>Sir Marco is crimping a cable for you.</b> Watch the close-up on the bench and the colour order. Then try it yourself!</p>
+    return `<p class="lp-lead">👀 <b>Sir Uncle Dags is crimping a cable for you.</b> Watch the close-up on the bench and the colour order. Then try it yourself!</p>
       <div class="lp-row stretch"><button class="lp-btn ghost" data-act="start:practice">🛠 Skip: let me try</button></div>
       <div class="lp-row cr-foot"><button class="lp-btn ghost small" data-act="quit">✕ Stop the demo</button><button class="lp-btn ghost small" data-act="exit">Exit bench <kbd>Esc</kbd></button></div>`;
   }
@@ -1853,7 +1853,7 @@ export class CrimpStation {
     const s = this.session;
     return `<p class="lp-lead">✅ <b>End 1 is crimped!</b> ${s.type === 'crossover' ? 'For a crossover cable the other end uses <b>T568A</b>.' : 'The other end uses the same <b>T568B</b> order.'}</p>
       <div class="lp-row stretch"><button class="lp-btn accent" data-act="next:self">🛠 I'll do the other end</button></div>
-      ${s.mode === 'practice' ? '<div class="lp-row stretch"><button class="lp-btn ghost" data-act="next:marco">🤝 Let Sir Marco crimp it (−15)</button></div>' : ''}`;
+      ${s.mode === 'practice' ? '<div class="lp-row stretch"><button class="lp-btn ghost" data-act="next:marco">🤝 Let Sir Uncle Dags crimp it (−15)</button></div>' : ''}`;
   }
 
   testHtml() {

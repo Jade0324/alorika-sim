@@ -1,6 +1,6 @@
 # Alorika TV: adding your own video tutorials
 
-The wall-mounted TV in the **IT Support Hub**, Sir Marco's room (on the east wall, across from his desk),
+The wall-mounted TV in the **IT Support Hub**, Sir Uncle Dags' room (on the east wall, across from his desk),
 plays your own video tutorials. Until you add any, it runs an animated **company showreel**: brand intro, live
 IT Hub stats, team cards, tech tips, a training-labs promo and a news ticker.
 
@@ -50,7 +50,7 @@ Then update the playlist in one of two ways:
       "file": "01-crimping-tutorial.mp4",
       "poster": "01-crimping-tutorial.jpg",
       "captions": "01-crimping-tutorial.vtt",
-      "presenter": "Sir Marco (Juan Dela Cruz)",
+      "presenter": "Sir Uncle Dags (Juan Dela Cruz)",
       "duration": "4:32"
     }
   ]
@@ -72,7 +72,7 @@ Reload the game and your videos appear.
 - After about 30 seconds of showreel, the TV starts the playlist. After the last video, it plays one
   full showreel loop and starts over (if `showreel` is `true`).
 - The sound comes **from the TV's position** (3D audio), so it is quiet across the room and louder
-  up close. In theater mode it plays at normal volume. Sir Marco's voice lines turn it down
+  up close. In theater mode it plays at normal volume. Sir Uncle Dags' voice lines turn it down
   automatically while he talks.
 - The video **pauses when nobody is in the IT Hub** and resumes when someone comes back, so the
   other rooms stay quiet and smooth.
@@ -87,7 +87,7 @@ file is plain text:
 WEBVTT
 
 00:00.000 --> 00:04.000
-Hi! I'm Sir Marco. Today we crimp a Cat6 cable.
+Hi! I'm Sir Uncle Dags. Today we crimp a Cat6 cable.
 
 00:04.000 --> 00:09.500
 First, strip about one inch of the outer jacket.
@@ -107,7 +107,7 @@ theater mode.
 
 ## 6. Quiz your classmates on your videos (Tech Trivia)
 
-After people watch your tutorials, test them. Your own questions join **Tech Trivia** on Alorika TV and Sir Marco's surprise **pop quizzes**.
+After people watch your tutorials, test them. Your own questions join **Tech Trivia** on Alorika TV and Sir Uncle Dags' surprise **pop quizzes**.
 
 Open `assets/trivia/custom-questions.json` and add questions to the `questions` list:
 

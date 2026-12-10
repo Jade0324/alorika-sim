@@ -1,14 +1,14 @@
 /**
- * trivia.js — "Alorika Tech Trivia", a quiz show hosted by Sir Marco on Alorika TV
+ * trivia.js — "Alorika Tech Trivia", a quiz show hosted by Sir Uncle Dags on Alorika TV
  * (theater mode → 🎮 Tech Trivia tab). Claude's lane, see COLLAB.md §5.
  *
  * 10 random questions from a 40-question bank (cabling, hardware, networking, support, Alorika),
- * 20 s each, streaks double your points, one "Ask Sir Marco" 50:50 lifeline, and a short "why"
+ * 20 s each, streaks double your points, one "Ask Sir Uncle Dags" 50:50 lifeline, and a short "why"
  * after every answer — so even a wrong answer teaches something. The live question is also drawn
  * on the in-world TV (tv.js reads `trivia.view()`).
  *
  * Your own questions: add them to assets/trivia/custom-questions.json (see VIDEO.md). They join
- * the bank (and Sir Marco's pop quizzes) on the next page load.
+ * the bank (and Sir Uncle Dags' pop quizzes) on the next page load.
  */
 import { escapeHtml } from './stationKit.js';
 
@@ -56,17 +56,17 @@ const BANK = [
   { c: 'Support', q: 'A user’s monitor shows “No Signal”. First step?', a: ['Check the cable and that it is in the right port', 'Replace the whole PC', 'Reinstall the OS', 'Call the CEO'], why: 'Start simple: power, cable, input source, then hardware.' },
   { c: 'Support', q: 'Defective hardware goes to…', a: ['The RMA / e-waste bin, with a ticket note', 'Your bag', 'Behind the coffee machine', 'Under the desk'], why: 'RMA = return it for repair or replacement, and document it.' },
   { c: 'Support', q: 'When the fix is done, you…', a: ['Test it, document it and close the ticket', 'Walk away quietly', 'Open a new ticket', 'Hide from the user'], why: 'An undocumented fix did not happen (as far as the SLA knows).' },
-  { c: 'Support', q: 'Nobody from IT will ever ask for your…', a: ['Password', 'Name', 'Ticket number', 'Desk location'], why: 'Anyone asking for your password is phishing. Even if they say they are Sir Marco.' },
+  { c: 'Support', q: 'Nobody from IT will ever ask for your…', a: ['Password', 'Name', 'Ticket number', 'Desk location'], why: 'Anyone asking for your password is phishing. Even if they say they are Sir Uncle Dags.' },
   { c: 'Support', q: 'What does Win + L do?', a: ['Locks your PC', 'Launches Linux', 'Logs a ticket', 'Lowers the volume'], why: 'Lock it every time you leave your desk. Yes, even for coffee.' },
   // ---- Alorika ----
-  { c: 'Alorika', q: 'What does Sir Marco hate most after a PC build?', a: ['Leftover screws', 'Coffee', 'RGB lights', 'The PA system'], why: 'A leftover screw means something is not screwed in.' },
-  { c: 'Alorika', q: 'Who microwaved fish on Floor 3?', a: ['Nobody knows. IT is still investigating', 'Sir Marco', 'The CEO', 'The rubber ducks'], why: 'The PA announcements continue.' },
+  { c: 'Alorika', q: 'What does Sir Uncle Dags hate most after a PC build?', a: ['Leftover screws', 'Coffee', 'RGB lights', 'The PA system'], why: 'A leftover screw means something is not screwed in.' },
+  { c: 'Alorika', q: 'Who microwaved fish on Floor 3?', a: ['Nobody knows. IT is still investigating', 'Sir Uncle Dags', 'The CEO', 'The rubber ducks'], why: 'The PA announcements continue.' },
   { c: 'Alorika', q: 'The IT Hub coffee machine gives you…', a: ['A sprint boost', 'Free RAM', 'A promotion', 'Wi-Fi'], why: 'Kapeng barako: walk faster, fix faster.' },
   { c: 'Alorika', q: 'The first rule of IT support?', a: ['Have you tried turning it off and on again?', 'Never answer the phone', 'Blame the printer', 'Unplug everything'], why: 'Funny because it fixes a surprising number of problems.' }
 ];
 
 const HOST = {
-  right: ['Correct! You were listening. 👏', 'Yes! Write that on the whiteboard.', 'Correct. Sir Marco nods slowly.', 'Ding ding ding! ✅', 'Textbook answer.'],
+  right: ['Correct! You were listening. 👏', 'Yes! Write that on the whiteboard.', 'Correct. Sir Uncle Dags nods slowly.', 'Ding ding ding! ✅', 'Textbook answer.'],
   wrong: ['Ay, not quite.', 'Close… but no coffee.', 'Hmm. Let us review that one.', 'The rubber duck would have known. 🦆'],
   timeout: ['Time! The SLA just breached. ⏰', 'Too slow: the user already rebooted it.'],
   streak: ['🔥 Streak! Double points!', '🔥 You are on fire, OJT!']
@@ -187,7 +187,7 @@ export class TechTrivia {
     this.timeLeft = TIME;
     this.chosen = null;
     this.state = 'question';
-    this.host = this.i === 0 ? 'Sir Marco: “First question. No pressure.” 😏' : '';
+    this.host = this.i === 0 ? 'Sir Uncle Dags: “First question. No pressure.” 😏' : '';
     this.render();
   }
 
@@ -220,7 +220,7 @@ export class TechTrivia {
     this.lifelineLeft = false;
     const wrong = shuffle([0, 1, 2, 3].filter((k) => k !== this.cur.correct)).slice(0, 2);
     wrong.forEach((k) => this.cur.hidden.add(k));
-    this.host = `Sir Marco (on the phone): “Definitely not ${wrong.map((k) => 'ABCD'[k]).sort().join(' or ')}.” 📞`;
+    this.host = `Sir Uncle Dags (on the phone): “Definitely not ${wrong.map((k) => 'ABCD'[k]).sort().join(' or ')}.” 📞`;
     this.sfx('tap');
     this.render();
   }
@@ -293,7 +293,7 @@ export class TechTrivia {
     return { state: this.state, i: this.i, n: this.questions ? this.questions.length : PER_GAME, cur: this.cur, chosen: this.chosen, score: this.score, streak: this.streak, timeLeft: this.timeLeft, time: TIME, correct: this.correct, best: this.best };
   }
 
-  /** Lobby switch for Sir Marco's surprise pop quizzes (popquiz.js). */
+  /** Lobby switch for Sir Uncle Dags' surprise pop quizzes (popquiz.js). */
   popQuizRow() {
     const pq = this.ctx.training && this.ctx.training.popquiz;
     if (!pq) return '';
@@ -310,8 +310,8 @@ export class TechTrivia {
     if (s === 'lobby') {
       el.innerHTML = `<div class="tq tq-lobby">
         <div class="tq-logo">🎮 Alorika <b>Tech Trivia</b></div>
-        <p class="tq-sub">Hosted by Sir Marco · 10 questions · ${TIME} s each${this.customCount ? ` · includes <b>${this.customCount}</b> of your own` : ''}</p>
-        <ul class="tq-rules"><li>⚡ Answer faster for bonus points</li><li>🔥 3 in a row = <b>double points</b></li><li>📞 One <b>Ask Sir Marco</b> 50:50 lifeline</li><li>💡 Every answer explains <i>why</i></li></ul>
+        <p class="tq-sub">Hosted by Sir Uncle Dags · 10 questions · ${TIME} s each${this.customCount ? ` · includes <b>${this.customCount}</b> of your own` : ''}</p>
+        <ul class="tq-rules"><li>⚡ Answer faster for bonus points</li><li>🔥 3 in a row = <b>double points</b></li><li>📞 One <b>Ask Sir Uncle Dags</b> 50:50 lifeline</li><li>💡 Every answer explains <i>why</i></li></ul>
         <div class="tq-best">${this.best.games ? `Best score <b>${this.best.score}</b> · best ${this.best.correct}/10 · ${this.best.games} game${this.best.games === 1 ? '' : 's'} played` : 'No games yet. Set the first high score!'}</div>
         <button type="button" class="lp-btn accent tq-big" data-tq="start">▶ Start the quiz <kbd>Enter</kbd></button>
         ${this.popQuizRow()}</div>`;
@@ -323,7 +323,7 @@ export class TechTrivia {
         <div class="lp-grade" data-g="${g === 'D' ? 'F' : g}">${g}</div>
         <h2>${this.correct}/${this.questions.length} correct · ${this.score} points</h2>
         <p class="tq-sub">${this.newBest ? '🏆 New personal best!' : `Best: ${this.best.score} points`}</p>
-        <p class="tq-host">${escapeHtml(this.correct >= 8 ? 'Sir Marco: “Okay, okay. You can teach the next batch.” 🎓' : this.correct >= 5 ? 'Sir Marco: “Not bad! Review the ones you missed and try again.”' : 'Sir Marco: “Hmm. More coffee, more labs, then rematch.” ☕')}</p>
+        <p class="tq-host">${escapeHtml(this.correct >= 8 ? 'Sir Uncle Dags: “Okay, okay. You can teach the next batch.” 🎓' : this.correct >= 5 ? 'Sir Uncle Dags: “Not bad! Review the ones you missed and try again.”' : 'Sir Uncle Dags: “Hmm. More coffee, more labs, then rematch.” ☕')}</p>
         <button type="button" class="lp-btn accent tq-big" data-tq="again">🔁 Play again <kbd>Enter</kbd></button></div>`;
       return;
     }
@@ -337,7 +337,7 @@ export class TechTrivia {
     const reveal = s === 'reveal'
       ? `<div class="tq-why ${this.chosen === cur.correct ? 'ok' : 'bad'}">${this.chosen === cur.correct ? `✔ +${this.gained} points` : this.chosen < 0 ? '⏰ Time is up' : '✘ Not this time'} · ${escapeHtml(cur.why)}</div>
          <button type="button" class="lp-btn accent" data-tq="next">${this.i + 1 >= this.questions.length ? '🏁 See results' : 'Next question ▶'} <kbd>Enter</kbd></button>`
-      : `<button type="button" class="lp-btn ghost small" data-tq="lifeline" ${this.lifelineLeft ? '' : 'disabled'}>📞 Ask Sir Marco (50:50) <kbd>L</kbd></button>`;
+      : `<button type="button" class="lp-btn ghost small" data-tq="lifeline" ${this.lifelineLeft ? '' : 'disabled'}>📞 Ask Sir Uncle Dags (50:50) <kbd>L</kbd></button>`;
     el.innerHTML = `<div class="tq">
       <div class="tq-top"><span class="tq-chip">${escapeHtml(cur.c)}</span><span>Question <b>${this.i + 1}</b>/${this.questions.length}</span><span class="tq-score">⭐ <b>${this.score}</b>${this.streak >= 2 ? ` <i>🔥×${this.streak >= 3 ? 2 : 1.5}</i>` : ''}</span></div>
       <div class="tq-timer"><i style="width:${Math.max(0, (this.timeLeft / TIME) * 100)}%"></i></div>
@@ -348,5 +348,5 @@ export class TechTrivia {
 }
 
 export const TRIVIA_QUESTION_COUNT = BANK.length; // built-in questions (custom ones are added later)
-// shared with popquiz.js (Sir Marco's surprise one-question calls)
+// shared with popquiz.js (Sir Uncle Dags' surprise one-question calls)
 export { BANK as TRIVIA_BANK, HOST as TRIVIA_HOST, shuffle };

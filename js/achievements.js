@@ -27,10 +27,10 @@ const LIST = [
   { id: 'post', icon: '🖥️', title: 'It POSTs!', desc: 'Rebuild the training PC and boot it.' },
   { id: 'paste', icon: '🧴', title: 'Thermal Paste Artist', desc: 'Use the ENTIRE tube of thermal paste. Why?!' },
   { id: 'shield', icon: '🛡️', title: 'The I/O Shield Club', desc: 'Forget the I/O shield. Everybody does, once.' },
-  { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Marco sabotaged (Fault Hunt).' },
+  { id: 'detective', icon: '🕵️', title: 'Fault Finder', desc: 'Fix a PC that Sir Uncle Dags sabotaged (Fault Hunt).' },
   { id: 'ducks', icon: '🦆', title: 'Rubber Duck Debugger', desc: 'Find all 7 rubber ducks hidden around the office.' },
   { id: 'trivia', icon: '🎓', title: 'Know-It-All', desc: 'Get 8 or more right in Tech Trivia on Alorika TV.' },
-  { id: 'popquiz', icon: '📞', title: 'Pop Quiz Hotshot', desc: 'Answer 3 of Sir Marco’s surprise pop quizzes in a row.' }
+  { id: 'popquiz', icon: '📞', title: 'Pop Quiz Hotshot', desc: 'Answer 3 of Sir Uncle Dags’ surprise pop quizzes in a row.' }
 ];
 
 export class Achievements {

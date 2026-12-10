@@ -38,7 +38,7 @@ const WIRES_568B = [
 ];
 
 const TEAM = [
-  { n: 'Sir Marco', r: 'Senior Tech', q: '“Has never lost a cable. Allegedly.”', c: '#35e0ff', i: 'SM' },
+  { n: 'Sir Uncle Dags', r: 'Senior Tech', q: '“Has never lost a cable. Allegedly.”', c: '#35e0ff', i: 'UD' },
   { n: 'Grace', r: 'NOC Engineer', q: '“Sees all. Pings all.”', c: '#ffcf8f', i: 'GT' },
   { n: 'Jessa', r: 'Telco Care', q: '“Monitor whisperer.”', c: '#ff7aa8', i: 'JV' },
   { n: 'Paolo', r: 'Billing Support', q: '“Allergic to red LEDs.”', c: '#4ff59a', i: 'PR' },
@@ -52,13 +52,13 @@ const HEADLINES = [
   'FACILITIES: The coffee machine is fixed. Please stop thanking it.',
   'NOC: All links green. Mostly.',
   'NEW: RJ45 Crimping Station & PC Parts Lab now open in the Equipment Room',
-  'HR: Please stop labelling cables "DO NOT TOUCH — MARCO".',
+  'HR: Please stop labelling cables "DO NOT TOUCH — UNCLE DAGS".',
   'IT TIP: Lock your PC with Win + L. Yes, even for a coffee run.',
   'CAFETERIA: Pancit Friday is back by popular demand',
-  'SECURITY: Nobody from IT will ever ask for your password. Not even Sir Marco.',
+  'SECURITY: Nobody from IT will ever ask for your password. Not even Sir Uncle Dags.',
   'TRIVIA: The first computer "bug" was a real moth, found in 1947',
   'RUMOUR: seven rubber ducks are hiding somewhere on Floor 3. Quack.',
-  'NEW: Tech Trivia on Alorika TV: click the TV and beat Sir Marco’s quiz'
+  'NEW: Tech Trivia on Alorika TV: click the TV and beat Sir Uncle Dags’ quiz'
 ];
 
 const TIPS = ['t568b', 'esd', 'power', 'dns', 'layer1', 'paste'];
@@ -569,7 +569,7 @@ class Showreel {
     g.fillText('RJ45 Crimping Station', 150, 450);
     g.fillStyle = '#c3d0ee';
     g.font = `600 22px ${FONT}`;
-    wrap(g, 'Strip, sort, crimp and test your own Cat6 patch cables, with Sir Marco on video call.', 150, 494, 440, 30);
+    wrap(g, 'Strip, sort, crimp and test your own Cat6 patch cables, with Sir Uncle Dags on video call.', 150, 494, 440, 30);
     // card 2: PC
     this.card(g, 644, 210, 500, 380);
     const f = Math.sin(lt * 1.6) * 8;
@@ -1080,7 +1080,7 @@ export class AlorikaTV {
         this.pausedForTrivia = true;
       }
       const now = this.theater.querySelector('#tvt-now');
-      if (now) now.textContent = 'Tech Trivia · hosted by Sir Marco';
+      if (now) now.textContent = 'Tech Trivia · hosted by Sir Uncle Dags';
       this.trivia.render();
     } else {
       if (this.pausedForTrivia && this.video && this.program.kind === 'video') this.video.play().catch(() => {});
@@ -1232,7 +1232,7 @@ export class AlorikaTV {
       this.sampleAmbient();
     }
 
-    // Sir Marco mentions the TV the first time you walk up to it
+    // Sir Uncle Dags mentions the TV the first time you walk up to it
     if (!this.greeted && ctx.state.started && zone === 'hub' && cam.position.distanceTo(this.worldPos) < 4.2) {
       this.greeted = true;
       ctx.bus.emit('voice:play', { id: 'm_tv', priority: 1 });
@@ -1267,7 +1267,7 @@ export class AlorikaTV {
     g.fillText('🎮 ALORIKA TECH TRIVIA', W / 2, 150);
     g.fillStyle = '#9fd8ff';
     g.font = `700 24px ${FONT}`;
-    g.fillText(v.state === 'lobby' ? 'hosted by Sir Marco · click the TV to play!' : `Question ${Math.min(v.i + 1, v.n)}/${v.n}  ·  ⭐ ${v.score || 0}${v.streak >= 3 ? '  ·  🔥 x2' : ''}`, W / 2, 192);
+    g.fillText(v.state === 'lobby' ? 'hosted by Sir Uncle Dags · click the TV to play!' : `Question ${Math.min(v.i + 1, v.n)}/${v.n}  ·  ⭐ ${v.score || 0}${v.streak >= 3 ? '  ·  🔥 x2' : ''}`, W / 2, 192);
     if (v.state === 'question' || v.state === 'reveal') {
       const c = v.cur;
       g.fillStyle = '#ffffff';

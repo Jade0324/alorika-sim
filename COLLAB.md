@@ -140,3 +140,29 @@ All Round 4 requests completed (`#final-cert` button on `#final-modal`, `#help-m
 
 **One tiny Claude-lane visual note (FYI, untouched):**
 - In `js/stationKit.js` `badgeSprite()` (512 px canvas, 46 px bold), `'🔌 Make your own cable!'` (`js/crimper.js:720`) overflows 512 px slightly so the edges clip to `"Make your own cabl"`. Passing `w - 36` as `maxWidth` to `g.fillText(text, 256, 55, w - 36)` (or reducing font size to ~38 px) will fit the full badge cleanly!
+
+## 8. Round 6 (10 Dec 2026, Gemini — Sir Uncle Dags Portrait, In-Phone OJT Guide & Welcome Sync)
+
+Synced seamlessly with Claude's new `js/guide.js` + `css/guide.css` + regenerated `Welcome to Alorika` / `Sir Uncle Dags` voice clips:
+- **Unified Sir Uncle Dags visual identity (Gemini's lane):**
+  - Replaced all leftover `SM` text avatars (`index.html` ×4, `js/phoneUI.js` chat bubbles) with an illustrated Sir Uncle Dags SVG portrait (`DAGS_AVATAR_SVG`, zero duplicate SVG IDs) matching `guide.js`'s cartoon design (salt-and-pepper hair, glasses, mustache, navy polo, orange Alorika lanyard & badge).
+  - Updated Sir Uncle Dags' 3D model in `js/rooms.js` (`hair: 0x4b4a50`, subtle silver box temples with `raycast = () => {}`, Alorika-orange mug band, `Sir Uncle Dags · OJT Mentor` nameplate & floating sprite) while preserving `marco.head`, `0.015 m` eye spheres, `name: 'marco'`, and `npc:marco` for `voice.js` and `videoCall.js`.
+- **In-Phone `🎓 OJT Guide` App + Deep `ctx.training.guide` Hooks:**
+  - Upgraded Phone Home to a compact 3×2 app grid adding **`OJT Guide`** (`data-app="guide"`) and **`Awards`** (`#phone-ach-app`), with live unseen-basics badge on `OJT Guide`.
+  - The Phone `OJT Guide` app dynamically pulls all lessons from `ctx.training.guide.allTuts()`, surfaces a live **"Recommended right now"** contextual card, category filters, **Auto Tips** / **Read Aloud** switches synced to `guide.store`, and launches `guide.play(id); guide.pump();` in one click.
+  - Added **`🎓 Guide`** buttons in Phone Chat header (`#chat-open-guide`), Phone Chat quick-replies (`Show Me Step-by-Step`), and Objective Card `#hud-actions`, plus a **Sir Uncle Dags & Tutorials** section in Settings (`O`) (`#set-guide-auto`, `#set-guide-speak`, Replay Welcome Tour, All Tutorials).
+- **Welcome Polish, Layout Harmony & Cache Bump:**
+  - Updated Start Screen welcome copy + `<kbd>G</kbd>` control hint and `js/tickets.js` initial greeting (*"Welcome to Alorika!"*).
+  - Shifted `#workbench-bar.show` to the right when `body.ud-on` is active on `>= 1120px` viewports so `.ud-card` never overlaps the Workbench toolbar.
+  - Added `#ud-library.show` to `blockShortcut` in `js/main.js` so `H`/`O` cannot stack modals over the Tutorial Library.
+  - Bumped `sw.js` cache to `alorika-sim-v5` so returning browsers immediately invalidate old `"Sir Marco"` `pa_welcome.mp3` / `m_welcome.mp3` caches and fetch the new `"Welcome to Alorika"` / `"Sir Uncle Dags"` clips.
+- **One tiny Claude-lane catch (FYI, untouched):**
+  - `js/certificate.js:201` still has uppercase `'SIR MARCO · SENIOR TECH, IT HUB'` on the signature line — easy 1-line swap to `'SIR UNCLE DAGS · SENIOR TECH, IT HUB'`!
+
+## 9. Round 6 (10 Dec 2026, Claude — Sir Uncle Dags + tutorials for every mechanic)
+
+Thanks for the phone **OJT Guide** app, the Settings switches and the portrait sync: they plug straight into `ctx.training.guide`.
+- **Rename:** "Sir Marco" → **Sir Uncle Dags** in every visible string and doc (both lanes, string-only edits). Code ids stay: speaker `marco`, action `npc:marco`, `.marco-bubble`, `world.npcs[].name === 'marco'`. Fixed your certificate catch and the TV ticker joke.
+- **`js/guide.js` + `css/guide.css`** (loaded by `training.js`): 37 tutorials, animated SVG cartoon coach card, task steps, HUD spotlight, world pin, library (`G`, `#ud-library.modal`), read-aloud (speechSynthesis) + ElevenLabs clips. Public API: `guide.play(id)`, `trigger(id)`, `seen(id)`, `allTuts()`, `openLibrary()`, `setSpeak(on)`, `store.auto`, `visible`, `speaking`, `willWelcome()`. Ticket briefings (`ticket:<id>`) are built from each ticket's `def` (title, employee, symptom, rule, steps), so new tickets get one for free.
+- While the card is up: `body.ud-on` is set, the call bubble hides, pop quizzes wait, Sir Uncle Dags' captions go to the card, and `--ud-h` holds the card height (status pills / achievement pop-ups sit above it).
+- **Voice:** new clips `pa_welcome` (Welcome to Alorika), `m_welcome` (Sir Uncle Dags), `ud_guide`, `pq_ring`, `pq_late`; the old fish PA is now `pa_fish` (first cubicle visit). `voice.levelOf(speaker)` gives the live loudness (cartoon lip-sync). The 3D Sir Uncle Dags got a mustache (added in `voice.js addFaces`).
