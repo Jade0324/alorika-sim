@@ -378,7 +378,7 @@ export class PcBuilder {
     box(c, 0.46, 0.48, 0.006, shell, 0, 0.24, -0.108); // back side panel / motherboard tray
     for (const fx of [-0.2, 0.2]) for (const fz of [-0.09, 0.09]) cyl(c, 0.012, 0.014, 0.01, M.rubber, fx, -0.004, fz, 10);
     // front-top I/O + power button
-    box(c, 0.07, 0.004, 0.06, M.plasticDark, 0.17, 0.481, 0.02);
+    box(c, 0.08, 0.004, 0.09, M.plasticDark, 0.165, 0.481, 0.035);
     for (let i = 0; i < 2; i++) box(c, 0.012, 0.004, 0.006, M.portBlack, 0.15 + i * 0.018, 0.484, 0.035);
     // rear: expansion covers + exhaust vents + PSU opening
     for (let i = 0; i < 7; i++) box(c, 0.003, 0.012, 0.11, M.steel, -0.231, 0.12 + i * 0.02, 0.0);
@@ -412,12 +412,14 @@ export class PcBuilder {
     register(this.ctx, btn, 'pcbuild:power', 'Power button', { station: 'pcbuild', mode: 'workbench', describe: () => this.describe('power') });
     mergeStatic(btn);
     this.powerBtn = btn;
-    // reset button + drive-activity LED, on the front-top I/O panel
+    // reset button + drive-activity LED, on the front-top I/O panel. The reset sits beside the power
+    // button on the camera side (-x): behind it, the power button's big hit box covered it, and the
+    // shallow bench camera only saw it edge-on. Its hit box stands proud of the panel so it can be clicked.
     const rbtn = keep(new THREE.Group());
-    rbtn.position.set(0.19, 0.4834, 0.004);
+    rbtn.position.set(0.152, 0.4834, 0.06);
     c.add(rbtn);
     cyl(rbtn, 0.0045, 0.0045, 0.003, std(0x8a1f1f, 0.5), 0, 0, 0, 12);
-    hitProxy(rbtn, 0.022, 0.016, 0.022);
+    hitProxy(rbtn, 0.024, 0.024, 0.026, 0, 0.007, 0);
     register(this.ctx, rbtn, 'pcbuild:resetbtn', 'Reset button', { station: 'pcbuild', mode: 'workbench', describe: () => this.describe('resetbtn') });
     mergeStatic(rbtn);
     this.hddLed = new Led(c, V(0.205, 0.4834, 0.004), { size: 0.0022, color: 'off', normal: V(0, 1, 0) });
