@@ -128,6 +128,41 @@ export class Settings {
       });
     }
 
+    const guideAuto = $('#set-guide-auto');
+    if (guideAuto) {
+      guideAuto.addEventListener('change', () => {
+        const guide = this.ctx.training?.guide;
+        if (guide) {
+          guide.store.auto = !!guideAuto.checked;
+          guide.save();
+        }
+        this.ctx.audio.tap();
+      });
+    }
+    const guideSpeak = $('#set-guide-speak');
+    if (guideSpeak) {
+      guideSpeak.addEventListener('change', () => {
+        const guide = this.ctx.training?.guide;
+        if (guide) guide.setSpeak(guideSpeak.checked);
+        this.ctx.audio.tap();
+      });
+    }
+    $('#set-guide-tour')?.addEventListener('click', () => {
+      const guide = this.ctx.training?.guide;
+      this.ctx.audio.tap();
+      this.close();
+      if (guide) {
+        guide.play('welcome');
+        guide.pump();
+      }
+    });
+    $('#set-guide-lib')?.addEventListener('click', () => {
+      const guide = this.ctx.training?.guide;
+      this.ctx.audio.tap();
+      this.close();
+      if (guide) guide.openLibrary();
+    });
+
     this.syncInputs();
   }
 
@@ -153,6 +188,13 @@ export class Settings {
     setChk('#set-quality', v.highQuality);
     setChk('#set-reduce-motion', v.reduceMotion);
     setChk('#set-perf', !!this.ctx.training?.perf?.overlay?.classList.contains('show'));
+    const guide = this.ctx.training?.guide;
+    const guideSec = $('#set-guide-section');
+    if (guideSec) guideSec.classList.toggle('hidden', !guide);
+    if (guide) {
+      setChk('#set-guide-auto', guide.store.auto);
+      setChk('#set-guide-speak', guide.store.speak);
+    }
   }
 
   applyAudio() {

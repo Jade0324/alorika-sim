@@ -136,8 +136,8 @@
   </button>
 
   <div id="phone-notif" class="phone-notif" role="status">
-    <div class="pn-avatar">SM</div>
-    <div class="pn-body"><div class="pn-head"><b>Sir Marco</b><span>Senior Tech &middot; now</span></div><div id="notif-text" class="pn-text"></div></div>
+    <div class="pn-avatar dags-av" aria-hidden="true">UD</div>
+    <div class="pn-body"><div class="pn-head"><b>Sir Uncle Dags</b><span>OJT Mentor &middot; now</span></div><div id="notif-text" class="pn-text"></div></div>
   </div>
 
   <div id="phone" class="phone" aria-hidden="true">
@@ -167,7 +167,7 @@
               </button>
               <button class="app-icon" data-open="chat">
                 <span class="icon ic-chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
-                <span class="label">Senior Tech</span>
+                <span class="label">Uncle Dags</span>
                 <span class="badge chat-badge"></span>
               </button>
               <button class="app-icon" data-open="map">
@@ -179,10 +179,19 @@
                 <span class="label">Inventory</span>
                 <span class="badge inv-badge"></span>
               </button>
+              <button class="app-icon" data-open="guide">
+                <span class="icon ic-guide"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/><path d="M22 9v6"/></svg></span>
+                <span class="label">OJT Guide</span>
+                <span class="badge guide-badge"></span>
+              </button>
+              <button class="app-icon" id="phone-ach-app" type="button">
+                <span class="icon ic-ach"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></span>
+                <span class="label">Awards</span>
+              </button>
             </div>
             <button class="home-chat-preview" data-open="chat">
-              <div class="avatar">SM</div>
-              <div><b>Sir Marco</b><span id="home-last-msg">No messages yet</span><span id="home-typing" class="typing-inline">typing&hellip;</span></div>
+              <div class="avatar dags-av" aria-hidden="true">UD</div>
+              <div><b>Sir Uncle Dags</b><span id="home-last-msg">No messages yet</span><span id="home-typing" class="typing-inline">typing&hellip;</span></div>
             </button>
           </section>
 
@@ -199,18 +208,20 @@
           <section class="app" data-app="chat">
             <header class="app-bar chat-bar">
               <button class="app-back" aria-label="Back">&#8249;</button>
-              <div class="avatar">SM</div>
-              <div class="chat-who"><b>Sir Marco</b><span><i class="online"></i>Senior Tech Support</span></div>
+              <div class="avatar dags-av" aria-hidden="true">UD</div>
+              <div class="chat-who"><b>Sir Uncle Dags</b><span><i class="online"></i>OJT Mentor &middot; IT Hub</span></div>
+              <button type="button" class="chat-guide-btn" id="chat-open-guide" title="Sir Uncle Dags' visual tutorials (G)">&#127891; Guide</button>
             </header>
             <div class="app-body chat-body" id="chat-body">
               <div class="chat-day">Today &middot; Alorika IT</div>
-              <div class="msg-row typing" id="chat-typing"><div class="avatar">SM</div><div class="bubble"><span class="dots"><i></i><i></i><i></i></span></div></div>
+              <div class="msg-row typing" id="chat-typing"><div class="avatar dags-av" aria-hidden="true">UD</div><div class="bubble"><span class="dots"><i></i><i></i><i></i></span></div></div>
             </div>
             <div class="chat-replies" id="chat-replies">
               <button type="button" data-reply="hint">Hint &#128161;</button>
               <button type="button" data-reply="symptom">Symptoms &#128269;</button>
               <button type="button" data-reply="rule">IT Rule &#128216;</button>
               <button type="button" data-reply="ack">Got it! &#128170;</button>
+              <button type="button" class="reply-guide" data-reply="tutorial">&#127891; Show Me Step-by-Step (Visual Tutorial)</button>
             </div>
           </section>
 
@@ -234,6 +245,15 @@
             </header>
             <div class="app-body" id="inventory-grid"></div>
           </section>
+
+          <!-- OJT Guide (Sir Uncle Dags) -->
+          <section class="app" data-app="guide">
+            <header class="app-bar">
+              <button class="app-back" aria-label="Back">&#8249;</button>
+              <h3>OJT Guide</h3><span id="guide-progress-meta" class="app-bar-meta"></span>
+            </header>
+            <div class="app-body guide-app-body" id="phone-guide-body"></div>
+          </section>
         </div>
 
         <button class="home-indicator" id="phone-home" aria-label="Home"></button>
@@ -253,7 +273,7 @@
           <div class="brand-sub">Tech Support Simulator</div>
         </div>
       </div>
-      <p class="start-lead">Day 1 of your On-the-Job Training. Five hands-on tickets await: a dead monitor, a frayed LAN cable, a flapping network switch, a PC failing RAM POST on the ESD bench, and a DNS outage needing CLI repair.</p>
+      <p class="start-lead">Welcome to <b>Alorika</b>! Day 1 of your On-the-Job Training with <b>Sir Uncle Dags</b>. Five hands-on tickets &amp; interactive training labs await: a dead monitor, a frayed LAN cable, a flapping switch, ESD RAM diagnostics, and CLI DNS repair.</p>
       <div class="mode-picker" id="mode-picker" role="radiogroup" aria-label="Game mode">
         <button type="button" class="mode-opt active" data-mode="guided">
           <b>Guided OJT</b>
@@ -285,8 +305,8 @@
         <div><kbd>Drag</kbd> / <kbd>F</kbd><span>Look around</span></div>
         <div><kbd>Click</kbd><span>Interact / inspect</span></div>
         <div><kbd>TAB</kbd><kbd>P</kbd><span>Smartphone</span></div>
-        <div><kbd>ESC</kbd><span>Exit workbench</span></div>
-        <div><kbd>H</kbd> / <kbd>O</kbd><span>Help &amp; Settings</span></div>
+        <div><kbd>G</kbd><span>Uncle Dags&rsquo; Guide</span></div>
+        <div><kbd>H</kbd><kbd>O</kbd><kbd>ESC</kbd><span>Help, Settings, Back</span></div>
       </div>
     </div>
   </div>
@@ -439,17 +459,18 @@
             <li><kbd>V</kbd>, <kbd>1</kbd>/<kbd>2</kbd> &mdash; switch workbench view</li>
             <li><kbd>ESC</kbd> &mdash; close tool / phone / exit workbench</li>
             <li><kbd>J</kbd> achievements &amp; certificate &middot; <kbd>`</kbd> FPS overlay</li>
+            <li><kbd>G</kbd> &mdash; <b>Sir Uncle Dags&rsquo; tutorials</b> (replay any lesson; <kbd>Enter</kbd> = next tip)</li>
             <li><kbd>M</kbd> mute &middot; <kbd>O</kbd> settings &middot; <kbd>H</kbd> this help</li>
           </ul>
         </section>
         <section>
           <h4>The job</h4>
           <ul>
-            <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves. Use the 1-click buttons on your Objective Card to fast-travel or ask Sir Marco anytime.</li>
+            <li>Complete all <b>5 tickets</b> (monitors, LAN cables, switch reset, ESD RAM swap, and CLI DNS repair) or try <b>Live Shift</b> waves. Use the 1-click buttons on your Objective Card to fast-travel or ask Sir Uncle Dags anytime.</li>
             <li><b>Training Center:</b> click <b>Alorika TV</b> (IT Hub) to watch tutorials &amp; play <b>Tech Trivia</b>; in the Equipment Room, try the <b>RJ45 Crimping Station</b> (<kbd>Space</kbd> = strip/trim/hold) and the <b>PC Parts Lab</b> (<kbd>R</kbd> = rotate CPU, <kbd>X</kbd> = exploded view).</li>
-            <li>&#128222; <b>Sir Marco</b> may call with a pop quiz: press <kbd>1</kbd>&ndash;<kbd>4</kbd>. &#129414; <b>Seven rubber ducks</b> are hidden in the office.</li>
+            <li>&#128222; <b>Sir Uncle Dags</b> may call with a pop quiz: press <kbd>1</kbd>&ndash;<kbd>4</kbd>. &#129414; <b>Seven rubber ducks</b> are hidden in the office.</li>
             <li>Use the workbench <b>Cable Tester</b> and <b>IT Terminal</b> tools for real diagnostics and bonus points &mdash; handmade Cat6 cables from the Crimping Station even work in Ticket #102!</li>
-            <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Marco in Chat if you need a hint).</li>
+            <li><b>Pro Tech Mode</b> hides hints for a <b>&times;1.25 score multiplier</b> (ask Sir Uncle Dags in Chat if you need a hint).</li>
             <li>Grab <b>Kapeng Barako</b> in the IT Hub for a 30-second sprint boost (sip cold water if your hands start shaking!).</li>
             <li>Every mistake costs 125 points. Chain clean steps for a <b>Streak Bonus</b> and claim the hallway <b>OJT of the Month</b> poster &amp; <b>Wall of Fame</b>!</li>
           </ul>
@@ -519,6 +540,22 @@
           <div><b>FPS &amp; Draw-Call Overlay</b><small>Show live performance stats (shortcut: <kbd>`</kbd>)</small></div>
           <input id="set-perf" type="checkbox">
         </label>
+      </div>
+
+      <div class="set-section" id="set-guide-section">
+        <h4>Sir Uncle Dags &amp; Tutorials</h4>
+        <label class="set-toggle">
+          <div><b>Auto-Show Tutorial Tips</b><small>Sir Uncle Dags coaches each mechanic the first time you meet it</small></div>
+          <input id="set-guide-auto" type="checkbox" checked>
+        </label>
+        <label class="set-toggle">
+          <div><b>Read Tutorial Tips Aloud</b><small>Voice narration &amp; speech synthesis for tutorial lessons</small></div>
+          <input id="set-guide-speak" type="checkbox" checked>
+        </label>
+        <div class="set-guide-actions">
+          <button id="set-guide-tour" class="btn ghost small" type="button">&#127891; Replay Welcome Tour</button>
+          <button id="set-guide-lib" class="btn ghost small" type="button">&#128218; All Tutorials (<kbd>G</kbd>)</button>
+        </div>
       </div>
 
       <div class="tester-actions">

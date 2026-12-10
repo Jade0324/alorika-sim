@@ -153,6 +153,12 @@ kbd {
   border-color: rgba(53, 224, 255, 0.5); color: #ffffff;
 }
 .oc-act.go:hover { filter: brightness(1.15); }
+.oc-act.guide {
+  border-color: rgba(255, 154, 46, 0.45);
+  background: rgba(255, 122, 0, 0.14);
+  color: #ffd8a8;
+}
+.oc-act.guide:hover { background: rgba(255, 122, 0, 0.26); color: #fff; }
 
 /* ---------------- top right ---------------- */
 .top-right { position: absolute; top: 18px; right: 18px; display: flex; gap: 8px; }
@@ -215,6 +221,9 @@ kbd {
   box-shadow: var(--shadow); transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.1);
 }
 .workbench-bar.show { transform: translate(-50%, 0); }
+@media (min-width: 1120px) {
+  body.ud-on:not(.lab-mode) .workbench-bar.show { left: auto; right: 102px; transform: none; max-width: calc(100vw - 620px); }
+}
 .wb-info { display: flex; flex-direction: column; }
 .wb-kicker { font-size: 10px; letter-spacing: 1.6px; color: var(--orange); font-weight: 800; }
 .wb-station { font-weight: 700; font-size: 14px; }
@@ -719,6 +728,8 @@ body.lab-mode .status-pills { opacity: 0; pointer-events: none; }
 .set-toggle input[type="checkbox"] {
   width: 19px; height: 19px; accent-color: var(--teal); flex: none; cursor: pointer;
 }
+.set-guide-actions { display: flex; gap: 8px; margin-top: 8px; }
+.set-guide-actions .btn.small { flex: 1; padding: 8px 10px; font-size: 12.5px; }
 
 /* ---------------- Color-Blind Assist Mode ---------------- */
 body.cb-mode .t-pin.ok i { background: #2f9bff; box-shadow: 0 0 12px #2f9bff; border-color: #b4dcff; }

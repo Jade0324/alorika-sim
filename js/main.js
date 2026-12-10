@@ -427,7 +427,7 @@ window.addEventListener('keydown', (e) => {
     else if (workbench.active) workbench.exit();
     return;
   }
-  const blockShortcut = hud.isOpen('#terminal-modal') || !!document.querySelector('#cert-modal.show, #tv-theater.show');
+  const blockShortcut = hud.isOpen('#terminal-modal') || !!document.querySelector('#cert-modal.show, #tv-theater.show, #ud-library.show');
   if (e.code === 'KeyH' && (!blockShortcut || hud.isOpen('#help-modal'))) {
     hud.toggleHelp();
     return;

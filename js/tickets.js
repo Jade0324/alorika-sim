@@ -1,7 +1,7 @@
 /**
  * tickets.js
  * Ticket state machine for the five repair jobs (#101-#105), Guided/Pro/Live-Shift
- * modes, interactive diagnostic tools (RJ45 Cable Tester & IT Terminal), Sir Marco's
+ * modes, interactive diagnostic tools (RJ45 Cable Tester & IT Terminal), Sir Uncle Dags'
  * interactive quick-reply chat, mistake tracking, inventory, scoring and result saving.
  *
  * Input:  'action' events from interactions.js (e.g. 'A:hdmi', 'bench:badram', 'C:screen')
@@ -517,13 +517,12 @@ export class TicketManager {
 
     this.ctx.world.resetAll();
     this.initTicketMap(DEFS.map((d) => d.id), { sla: false });
-    this.say(`Hi **${name}**! Welcome to Alorika’s IT Support Hub. I’m **Sir Marco**, Senior Tech — I’ll be your mentor for this OJT. 👋`);
+    this.say(`Welcome to **Alorika**, **${name}**! I’m **Sir Uncle Dags**, Senior Tech & your OJT mentor on Floor 3. 👋`);
     if (mode === 'pro') {
-      this.say('**Pro Tech Mode** active (**×1.25 score bonus**)! Cyan hints and waypoints are hidden — diagnose faults on your own, or tap **Request Hint** below if you ever get stuck.');
+      this.say('**Pro Tech Mode** active (**×1.25 score bonus**)! Cyan hints and waypoints are hidden — diagnose faults on your own, tap **Request Hint** below, or press **G** for my OJT Guide.');
     } else {
-      this.say(`We have **${DEFS.length} tickets** in today’s queue — from monitors and LAN cables to RAM swaps and CLI diagnostics. Open the **Tickets** app anytime to switch tickets.`);
+      this.say(`We have **${DEFS.length} tickets** in today’s queue plus Training Center labs. Press **G** (or open **OJT Guide** on your phone) anytime for a step-by-step tutorial. Kaya mo ’yan! 💪`);
     }
-    this.say('Quick controls: **WASD** to walk, **drag** (or **F** for FPS look) to look around, **click** to interact, **TAB** for your phone. Kaya mo ’yan! 💪');
     this.track('101', { silent: false });
   }
 
@@ -615,7 +614,7 @@ export class TicketManager {
     this.ctx.audio.buzz();
     this.ctx.hud.flashMistake();
     this.callout('−125 Mistake', 'err');
-    this.toast('Mistake! Sir Marco sent you a message.', 'error');
+    this.toast('Mistake! Sir Uncle Dags sent you a message.', 'error');
     this.say(text);
     this.changed();
   }
@@ -723,7 +722,7 @@ export class TicketManager {
     }
   }
 
-  /* ---------------- interactive Sir Marco quick-replies ---------------- */
+  /* ---------------- interactive Sir Uncle Dags quick-replies ---------------- */
 
   handleChatReply(kind) {
     const t = this.tracked;
@@ -731,7 +730,7 @@ export class TicketManager {
       hint: this.isPro ? 'Request a hint (−50 pts) 💡' : 'Give me a hint 💡',
       symptom: 'Summarize the symptoms 🔍',
       rule: 'What IT rule applies here? 📘',
-      ack: 'Got it, Sir Marco! On it 💪'
+      ack: 'Got it, Sir Uncle Dags! On it 💪'
     }[kind];
     if (playerMsg) this.ctx.bus.emit('chat:user', { text: playerMsg });
 
@@ -1123,9 +1122,9 @@ export class TicketManager {
       return;
     }
     if (this.isPro) {
-      this.say(`You’re in **Pro Mode** on **#${t.def.id}** — tap **Summarize symptoms** for free or **Request hint (−50 pts)** below.`);
+      this.say(`You’re in **Pro Mode** on **#${t.def.id}** — tap **Summarize symptoms** for free, **Request hint (−50 pts)**, or **Show Me Step-by-Step** below.`);
     } else {
-      this.say(`Ticket #${t.def.id} — ${this.stepOf(t).hint}`);
+      this.say(`Ticket **#${t.def.id}** — ${this.stepOf(t).hint} Tap **Show Me Step-by-Step** (or press **G**) if you want a visual walkthrough!`);
     }
   }
 
@@ -1965,10 +1964,10 @@ export class TicketManager {
       const step = this.stepKey(t);
       if (showHints) {
         if (!workbench.active && targetZone && targetZone !== this.zone) {
-          actions.push({ label: `🚀 Go to ${ZONES[targetZone].short}`, cls: 'go', onClick: () => this.ctx.fastTravel(targetZone) });
+          actions.push({ label: `🚀 ${ZONES[targetZone].short}`, cls: 'go', onClick: () => this.ctx.fastTravel(targetZone) });
         } else if (workbench.active && step === 'swap') {
           actions.push({
-            label: this.zone === 'equipment' ? '↩ Exit Workbench' : '🚀 Go to Equipment',
+            label: this.zone === 'equipment' ? '↩ Exit' : '🚀 Equipment',
             cls: 'go',
             onClick: () => {
               if (this.zone === 'equipment') workbench.exit();
@@ -1976,10 +1975,13 @@ export class TicketManager {
             }
           });
         } else if (workbench.active && tip.startsWith('Switch to ')) {
-          actions.push({ label: '🔄 Switch View (V)', cls: 'go', onClick: () => workbench.cycleView() });
+          actions.push({ label: '🔄 View (V)', cls: 'go', onClick: () => workbench.cycleView() });
         }
       }
-      actions.push({ label: '💬 Ask Marco', cls: '', onClick: () => this.ctx.phone.openApp('chat') });
+      actions.push({ label: '💬 Uncle Dags', cls: '', onClick: () => this.ctx.phone.openApp('chat') });
+      if (this.ctx.training?.guide) {
+        actions.push({ label: '🎓 Guide', cls: 'guide', onClick: () => this.ctx.phone.launchContextualTutorial() });
+      }
       if (hud.setObjectiveActions) hud.setObjectiveActions(actions);
     } else {
       const open = [...this.tickets.values()].filter((x) => x.status !== 'resolved');
@@ -2108,7 +2110,7 @@ export class TicketManager {
       }
       case 'store:ram': return { title: 'Spare 8GB DDR4 RAM', sub: this.ctx.world.storage.ramTaken ? 'Taken' : 'Click to pick up' };
       case 'store:bin': return { title: 'RMA / E-Waste bin', sub: this.hasItem('faultyMonitor') || this.hasItem('damagedCable') || this.hasItem('faultyRam') ? 'Click to dispose defective parts' : 'Defective parts go here' };
-      case 'npc:marco': return { title: 'Sir Marco', sub: 'Senior Tech · Click for guidance' };
+      case 'npc:marco': return { title: 'Sir Uncle Dags', sub: 'Senior Tech · Click for guidance' };
       case 'npc:jessa': return { title: 'Jessa Villanueva', sub: `CSR · ${ticketTag(t101)}` };
       case 'npc:paolo': return { title: 'Paolo Reyes', sub: `CSR · ${ticketTag(t102)}` };
       case 'npc:ken': return { title: 'Ken Bautista', sub: `CSR · ${ticketTag(t105)}` };

@@ -974,7 +974,7 @@ export function buildWorld(scene) {
   // East wall z=-4.3 reserved for Claude's Wall-Mounted TV (COLLAB.md); mount OSI poster north of OJT desk
   poster('osi', -0.115, 1.6, -10.2, -Math.PI / 2);
 
-  // Marco's desk (monitor against the west wall)
+  // Uncle Dags' desk (monitor against the west wall)
   const marcoDesk = new THREE.Group();
   marcoDesk.position.set(-10.9, 0, -7.6);
   marcoDesk.rotation.y = Math.PI / 2;
@@ -987,7 +987,7 @@ export function buildWorld(scene) {
   marcoMon.group.position.set(-0.35, 1.11, -0.06);
   marcoMon.group.userData.keep = false;
   marcoDesk.add(marcoMon.group);
-  const marcoScreen2 = addScreen('queue', { tickets: [], user: 'Marco' }, 'hub');
+  const marcoScreen2 = addScreen('queue', { tickets: [], user: 'Dags' }, 'hub');
   buildMonitorStand(marcoDesk, M, 0.35, -0.08).userData.keep = false;
   const marcoMon2 = buildMonitorPanel(M, screenMat(marcoScreen2), glowTex, leds, logoMat);
   marcoMon2.group.position.set(0.35, 1.11, -0.06);
@@ -995,25 +995,31 @@ export function buildWorld(scene) {
   marcoMon2.group.userData.keep = false;
   marcoDesk.add(marcoMon2.group);
   buildKeyboardMouse(marcoDesk, M, kbMat, -0.1, 0.15);
-  cyl(marcoDesk, 0.04, 0.035, 0.1, M.mug, 0.62, 0.8, 0.15, 12);
+  // Uncle Dags' signature white & Alorika-orange coffee mug
+  cyl(marcoDesk, 0.04, 0.035, 0.1, M.paper, 0.62, 0.8, 0.15, 12);
+  cyl(marcoDesk, 0.041, 0.039, 0.028, M.mug, 0.62, 0.815, 0.15, 12);
   box(marcoDesk, 0.3, 0.01, 0.22, M.paper, 0.45, 0.755, 0.12).rotation.y = 0.2;
-  const marcoPlate = texMat(TX.makeNameplateTexture('Sir Marco', 'Senior Tech Support'), { basic: true });
+  const marcoPlate = texMat(TX.makeNameplateTexture('Sir Uncle Dags', 'OJT Mentor · Senior Tech'), { basic: true });
   const plateBlock = box(marcoDesk, 0.3, 0.07, 0.04, M.plasticDark, 0.62, 0.785, 0.3);
   plateBlock.rotation.x = -0.3;
   plane(marcoDesk, 0.28, 0.07, marcoPlate, 0.62, 0.79, 0.322).rotation.x = -0.3;
   solid(hitbox(marcoDesk, 1.8, 0.8, 0.75, 0, 0.4, 0), true);
 
-  // Marco himself (swivels on his chair to face the player)
-  const marco = makePerson({ shirt: 0x1b2f5e, pants: 0x262a30, skin: 0xc68e65, hair: 0x15110e, glasses: true, seated: true });
+  // Uncle Dags himself (swivels on his chair to face the player; salt-and-pepper hair matches guide.js)
+  const marco = makePerson({ shirt: 0x1b2f5e, pants: 0x262a30, skin: 0xc68e65, hair: 0x4b4a50, glasses: true, seated: true });
+  for (const sx of [-0.118, 0.118]) {
+    const temple = box(marco.head, 0.018, 0.048, 0.042, M.shelf, sx, 0.03, 0.02);
+    temple.raycast = () => {};
+  }
   buildChair(marco.group, M, 0, -0.02, 0);
   marco.group.position.set(-9.95, 0, -7.6);
   marco.group.rotation.y = -Math.PI / 2;
   root.add(marco.group);
   colliders.push({ minX: -10.35, maxX: -9.55, minZ: -8.0, maxZ: -7.2 });
   npcs.push({ ...marco, name: 'marco', turnBody: true, typing: true, baseYaw: -Math.PI / 2, lookRange: 6.5 });
-  register(marco.group, 'npc:marco', 'Talk to Sir Marco (Senior Tech)', { range: 3.6 });
+  register(marco.group, 'npc:marco', 'Talk to Sir Uncle Dags (OJT Mentor)', { range: 3.6 });
   const marcoTag = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: TX.makeLabelTexture('Sir Marco · Senior Tech', { width: 512, height: 80, bg: 'rgba(11,23,48,0.85)', size: 34 }), depthWrite: false, transparent: true, toneMapped: false })
+    new THREE.SpriteMaterial({ map: TX.makeLabelTexture('Sir Uncle Dags · OJT Mentor', { width: 512, height: 80, bg: 'rgba(11,23,48,0.85)', size: 32 }), depthWrite: false, transparent: true, toneMapped: false })
   );
   marcoTag.scale.set(0.95, 0.15, 1);
   marcoTag.position.set(-9.95, 2.05, -7.6);

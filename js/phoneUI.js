@@ -38,6 +38,32 @@ const ICONS = {
   'ram-bad': `<svg viewBox="0 0 64 64"><rect x="6" y="20" width="52" height="22" rx="3" fill="#9c2228"/><rect x="12" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="23" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="34" y="25" width="8" height="10" rx="1" fill="#1b0e10"/><rect x="8" y="42" width="48" height="4" fill="#c99e36"/><circle cx="52" cy="14" r="9" fill="#ff3b3b"/><text x="52" y="18" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">!</text></svg>`
 };
 
+/** Illustrated Sir Uncle Dags portrait matching guide.js (no duplicate SVG ids). */
+export const DAGS_AVATAR_SVG = `<svg class="dags-face" viewBox="0 0 120 120" aria-hidden="true">
+  <path d="M12 122 C14 97 34 88 60 88 C86 88 106 97 108 122 Z" fill="#1b2f5e"/>
+  <path d="M44 88 L60 104 L76 88 L69 85 L60 95 L51 85 Z" fill="#2c4a8c"/>
+  <path d="M47 90 L57 117 M73 90 L63 117" stroke="#ff7a00" stroke-width="3.6" stroke-linecap="round"/>
+  <rect x="52" y="108" width="16" height="13" rx="2.5" fill="#fff"/>
+  <rect x="54.5" y="110.5" width="11" height="3" rx="1" fill="#2f6bff"/>
+  <path d="M51 74 h18 v15 a9 5 0 0 1 -18 0 z" fill="#b07650"/>
+  <ellipse cx="33.5" cy="57" rx="5.2" ry="7.5" fill="#c68e65"/>
+  <ellipse cx="86.5" cy="57" rx="5.2" ry="7.5" fill="#c68e65"/>
+  <ellipse cx="60" cy="55" rx="26.5" ry="29.5" fill="#c68e65"/>
+  <path d="M34.5 51 C33 31 45 21.5 60 21.5 C75 21.5 87 31 85.5 51 C84 44 81 39.5 77 37.5 C71 34.5 65 35.5 60 35.5 C55 35.5 49 34.5 43 37.5 C39 39.5 36 44 34.5 51 Z" fill="#4b4a50"/>
+  <path d="M43 29.5 q8 -4.5 16 -3.2 M62 26.5 q8 0.2 14 5.5" stroke="#a9a9b2" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M33.8 49 q-1 -5 2 -9 M86.2 49 q1 -5 -2 -9" stroke="#8e8e96" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <path d="M41.5 43.5 q7.5 -4.2 15 -1.2 M63.5 42.3 q7.5 -3 15 1.2" stroke="#2a2522" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="49" cy="54.5" rx="3.2" ry="3.8" fill="#1d1a18"/>
+  <ellipse cx="71" cy="54.5" rx="3.2" ry="3.8" fill="#1d1a18"/>
+  <circle cx="50.2" cy="53.2" r="1.2" fill="#fff"/>
+  <circle cx="72.2" cy="53.2" r="1.2" fill="#fff"/>
+  <rect x="38.5" y="46" width="21" height="16.5" rx="5.5" stroke="#141414" stroke-width="2.8" fill="rgba(190,225,255,0.18)"/>
+  <rect x="60.5" y="46" width="21" height="16.5" rx="5.5" stroke="#141414" stroke-width="2.8" fill="rgba(190,225,255,0.18)"/>
+  <path d="M59.5 52.5 h1 M38.5 51 l-5 -2 M81.5 51 l5 -2" stroke="#141414" stroke-width="2.8" fill="none"/>
+  <path d="M50 75 q10 8.5 20 0" fill="none" stroke="#5a2a1e" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M44.5 71.5 C48.5 64.5 55.5 65.5 60 68.6 C64.5 65.5 71.5 64.5 75.5 71.5 C72 73.2 66.5 72.4 60 71.6 C53.5 72.4 48 73.2 44.5 71.5 Z" fill="#35302f"/>
+</svg>`;
+
 /* ================================================================== */
 /* Phone                                                              */
 /* ================================================================== */
@@ -53,6 +79,7 @@ export class PhoneUI {
     this.queue = [];
     this.typingBusy = false;
     this.notifTimer = null;
+    this.guideFilter = 'All';
     this.ducks = { found: 0, total: 7 };
     try {
       const savedDucks = JSON.parse(localStorage.getItem('alorika_sim_ducks') || '[]');
@@ -60,6 +87,11 @@ export class PhoneUI {
     } catch {
       // ignore
     }
+
+    // Hydrate every static Sir Uncle Dags avatar placeholder with his illustrated SVG portrait
+    document.querySelectorAll('.dags-av').forEach((el) => {
+      el.innerHTML = DAGS_AVATAR_SVG;
+    });
 
     this.toggleBtn.addEventListener('click', () => this.toggle());
     $('#phone-close')?.addEventListener('click', () => this.toggle(false));
@@ -73,11 +105,24 @@ export class PhoneUI {
         this.openApp(b.dataset.open);
       })
     );
+    $('#phone-ach-app')?.addEventListener('click', () => {
+      this.ctx.audio.tap();
+      this.toggle(false);
+      this.ctx.achievements?.togglePanel();
+    });
+    $('#chat-open-guide')?.addEventListener('click', () => {
+      this.ctx.audio.tap();
+      this.openApp('guide');
+    });
     this.el.querySelectorAll('.app-back').forEach((b) => b.addEventListener('click', () => this.goHome()));
     $('#phone-notif').addEventListener('click', () => this.openApp('chat'));
     $('#chat-replies').querySelectorAll('[data-reply]').forEach((b) =>
       b.addEventListener('click', () => {
         this.ctx.audio.tap();
+        if (b.dataset.reply === 'tutorial') {
+          this.launchContextualTutorial();
+          return;
+        }
         this.ctx.tickets.handleChatReply(b.dataset.reply);
       })
     );
@@ -120,6 +165,8 @@ export class PhoneUI {
       this.ctx.audio.phoneOpen();
       this.hideNotif();
       this.renderTickets();
+      this.updateGuideBadge();
+      if (this.app === 'guide') this.renderGuide();
       if (this.app === 'chat') this.markRead();
     } else {
       this.ctx.audio.phoneClose();
@@ -136,6 +183,7 @@ export class PhoneUI {
     }
     if (name === 'tickets') this.renderTickets();
     if (name === 'map') this.renderTravelButtons();
+    if (name === 'guide') this.renderGuide();
   }
 
   goHome() {
@@ -174,7 +222,7 @@ export class PhoneUI {
     const body = $('#chat-body');
     const row = document.createElement('div');
     row.className = 'msg-row';
-    row.innerHTML = `<div class="avatar">SM</div><div class="bubble">${rich(text)}<span class="time">${clock()}</span></div>`;
+    row.innerHTML = `<div class="avatar">${DAGS_AVATAR_SVG}</div><div class="bubble">${rich(text)}<span class="time">${clock()}</span></div>`;
     body.insertBefore(row, $('#chat-typing'));
     this.scrollChat();
     this.ctx.audio.ping();
@@ -319,6 +367,147 @@ export class PhoneUI {
       .join('');
   }
 
+  /* ---------------- OJT Guide app (synced with guide.js) ---------------- */
+
+  recommendedTutorialId() {
+    const guide = this.ctx.training?.guide;
+    if (!guide) return null;
+    const { workbench, tickets, player } = this.ctx;
+    if (!guide.seen('welcome')) return 'welcome';
+    if (workbench?.active) return !guide.seen('workbench') ? 'workbench' : tickets?.tracked ? `ticket:${tickets.tracked.def.id}` : 'workbench';
+    if (player?.zone === 'equipment' && !guide.seen('equipment')) return 'equipment';
+    if (tickets?.tracked && tickets.tracked.status !== 'resolved') return `ticket:${tickets.tracked.def.id}`;
+    return 'welcome';
+  }
+
+  launchTutorial(id) {
+    const guide = this.ctx.training?.guide;
+    if (!guide) {
+      this.ctx.hud.toggleHelp();
+      return;
+    }
+    this.toggle(false);
+    if (id && guide.tut(id)) {
+      guide.play(id);
+      guide.pump();
+    } else {
+      guide.openLibrary();
+    }
+  }
+
+  launchContextualTutorial() {
+    const id = this.recommendedTutorialId();
+    if (id) this.launchTutorial(id);
+    else this.openApp('guide');
+  }
+
+  updateGuideBadge() {
+    const guide = this.ctx.training?.guide;
+    const badge = this.el.querySelector('.guide-badge');
+    if (!badge) return;
+    if (!guide) {
+      badge.classList.remove('show');
+      return;
+    }
+    const basicsLeft = ['welcome', 'move', 'look', 'interact', 'phone', 'objective'].filter((id) => !guide.seen(id)).length;
+    badge.textContent = basicsLeft > 0 ? String(basicsLeft) : '';
+    badge.classList.toggle('show', basicsLeft > 0);
+  }
+
+  renderGuide() {
+    const host = $('#phone-guide-body');
+    const meta = $('#guide-progress-meta');
+    if (!host) return;
+    const guide = this.ctx.training?.guide;
+    if (!guide || typeof guide.allTuts !== 'function') {
+      if (meta) meta.textContent = 'Controls';
+      host.innerHTML = `<div class="gd-hero"><div class="avatar">${DAGS_AVATAR_SVG}</div><div class="gd-hero-text"><b>Sir Uncle Dags’ OJT Guide</b><p>Walk with WASD, click glowing objects, and press <b>H</b> anytime for full controls.</p></div></div>`;
+      return;
+    }
+
+    const tuts = guide.allTuts();
+    const seenCount = tuts.filter((t) => guide.seen(t.id)).length;
+    const pct = tuts.length ? Math.round((seenCount / tuts.length) * 100) : 0;
+    if (meta) meta.textContent = `${seenCount}/${tuts.length}`;
+
+    const recId = this.recommendedTutorialId();
+    const rec = recId ? guide.tut(recId) : null;
+    const nextUnseen = tuts.find((t) => !guide.seen(t.id)) || tuts[0];
+    const cats = ['All', ...new Set(tuts.map((t) => t.group))];
+    if (!cats.includes(this.guideFilter)) this.guideFilter = 'All';
+    const filtered = this.guideFilter === 'All' ? tuts : tuts.filter((t) => t.group === this.guideFilter);
+
+    host.innerHTML = `
+      <div class="gd-hero">
+        <div class="avatar">${DAGS_AVATAR_SVG}</div>
+        <div class="gd-hero-text">
+          <b>Sir Uncle Dags</b>
+          <p>Tap any lesson and I’ll walk you through it live on Floor 3!</p>
+          <div class="gd-bar"><div style="width:${pct}%"></div></div>
+        </div>
+      </div>
+      <div class="gd-hero-btns">
+        <button type="button" class="gd-btn primary" data-gd-play="${escapeHtml(nextUnseen.id)}">&#9654; ${seenCount === 0 ? 'Start Welcome Tour' : 'Next Lesson'}</button>
+        <button type="button" class="gd-btn" data-gd-lib="1">&#128218; Full View (G)</button>
+      </div>
+      ${
+        rec
+          ? `<button type="button" class="gd-rec" data-gd-play="${escapeHtml(rec.id)}">
+              <span class="i">${rec.icon}</span>
+              <span class="t"><small>Recommended right now</small><b>${escapeHtml(rec.title)}</b><span>${escapeHtml(rec.blurb || '')}</span></span>
+              <em>PLAY</em>
+            </button>`
+          : ''
+      }
+      <div class="gd-opts">
+        <label class="gd-opt"><span>Auto Tips</span><input type="checkbox" data-gd-opt="auto" ${guide.store.auto ? 'checked' : ''}></label>
+        <label class="gd-opt"><span>Read Aloud</span><input type="checkbox" data-gd-opt="speak" ${guide.store.speak ? 'checked' : ''}></label>
+      </div>
+      <div class="gd-cats">${cats
+        .map((c) => `<button type="button" class="gd-cat ${c === this.guideFilter ? 'active' : ''}" data-gd-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`)
+        .join('')}</div>
+      <div class="gd-list">${filtered
+        .map(
+          (t) => `<button type="button" class="gd-item ${guide.seen(t.id) ? 'seen' : ''}" data-gd-play="${escapeHtml(t.id)}">
+            <span class="i">${t.icon}</span>
+            <span class="t"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.blurb || t.group)}</small></span>
+            <em>${guide.seen(t.id) ? '✓' : 'NEW'}</em>
+          </button>`
+        )
+        .join('')}</div>`;
+
+    host.querySelectorAll('[data-gd-play]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.ctx.audio.tap();
+        this.launchTutorial(b.dataset.gdPlay);
+      })
+    );
+    host.querySelector('[data-gd-lib]')?.addEventListener('click', () => {
+      this.ctx.audio.tap();
+      this.toggle(false);
+      guide.openLibrary();
+    });
+    host.querySelectorAll('[data-gd-cat]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.ctx.audio.tap();
+        this.guideFilter = b.dataset.gdCat;
+        this.renderGuide();
+      })
+    );
+    host.querySelectorAll('[data-gd-opt]').forEach((inp) =>
+      inp.addEventListener('change', () => {
+        this.ctx.audio.tap();
+        if (inp.dataset.gdOpt === 'auto') {
+          guide.store.auto = !!inp.checked;
+          guide.save();
+        } else if (inp.dataset.gdOpt === 'speak') {
+          guide.setSpeak(inp.checked);
+        }
+        this.updateGuideBadge();
+      })
+    );
+  }
+
   /* ---------------- map / fast travel ---------------- */
 
   buildMap() {
@@ -346,7 +535,7 @@ export class PhoneUI {
       .join('');
     svg.innerHTML = `
       ${zoneRects}
-      <g class="map-poi"><circle cx="-9.95" cy="-7.6" r="0.45"/><text x="-9.95" y="-8.4" text-anchor="middle" class="map-small">Sir Marco</text></g>
+      <g class="map-poi"><circle cx="-9.95" cy="-7.6" r="0.45"/><text x="-9.95" y="-8.4" text-anchor="middle" class="map-small">Uncle Dags</text></g>
       <g class="map-poi"><circle cx="0.75" cy="-4.4" r="0.45"/><text x="2.6" y="-4.1" text-anchor="middle" class="map-small">RMA</text></g>
       <g class="map-poi"><circle cx="0.6" cy="-7.6" r="0.45"/><text x="2.8" y="-7.3" text-anchor="middle" class="map-small">Spares</text></g>
       <g class="map-poi" id="map-poi-tv" style="display:none"><circle cx="-0.4" cy="-4.3" r="0.42" fill="#35e0ff"/><text x="-1.9" y="-4.0" text-anchor="middle" class="map-small">TV</text></g>
@@ -1112,7 +1301,7 @@ export class Hud {
       ['Express bonus', 'Under 60% of par', score.express]
     ];
     if (score.diagBonus > 0) rows.push([slaMet ? 'SLA & Diagnostic bonus' : 'Diagnostic tool bonus', slaMet ? 'Resolved within SLA' : 'Verified with tool', score.diagBonus]);
-    if (score.hintPenalty > 0) rows.push(['Pro hints used', 'Requested Sir Marco hints', -score.hintPenalty]);
+    if (score.hintPenalty > 0) rows.push(['Pro hints used', 'Requested Sir Uncle Dags hints', -score.hintPenalty]);
     if (score.proBonus > 0) rows.push(['Pro Tech bonus', '×1.25 unassisted multiplier', score.proBonus]);
     $('#sum-breakdown').innerHTML = rows
       .map(([label, note, pts]) => `<div class="row ${pts ? '' : 'zero'}"><span>${label}<small>${note}</small></span><b>${pts >= 0 ? `+${pts}` : pts}</b></div>`)

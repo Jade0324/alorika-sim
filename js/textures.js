@@ -616,21 +616,21 @@ function drawQueue(ctx, w, h, t, data) {
 }
 
 const TERMINAL_LINES = [
-  'marco@it-hub:~$ ping 10.20.4.1 -t',
+  'dags@it-hub:~$ ping 10.20.4.1 -t',
   'Reply from 10.20.4.1: bytes=32 time=2ms TTL=64',
   'Reply from 10.20.4.1: bytes=32 time=1ms TTL=64',
-  'marco@it-hub:~$ ssh admin@alk-sw01',
+  'dags@it-hub:~$ ssh admin@alk-sw01',
   'alk-sw01# show interfaces status',
   'Gi0/1  connected   1000  a-full',
   'Gi0/2  connected   1000  a-full',
   'Gi0/4  notconnect  auto  uplink',
   'alk-sw01# show log | inc LINK',
   '%LINK-3-UPDOWN: Gi0/4 changed state to down',
-  'marco@it-hub:~$ ./ticket --assign OJT',
+  'dags@it-hub:~$ ./ticket --assign OJT',
   '[OK] Tickets #101 #102 #103 assigned',
-  'marco@it-hub:~$ coffee --refill',
+  'dags@it-hub:~$ coffee --refill',
   '[OK] Caffeine level: 87%',
-  'marco@it-hub:~$ tail -f /var/log/helpdesk.log',
+  'dags@it-hub:~$ tail -f /var/log/helpdesk.log',
   'INFO  CSR floor 3 — status nominal',
   'WARN  Cubicle B — NIC link down',
   'WARN  Cubicle A — display fault reported'
@@ -1818,7 +1818,7 @@ export function makeFloorDirTexture() {
     ctx.font = `500 19px ${FONT}`;
     ctx.fillText(sub, x + 24, y + 86);
   };
-  card(54, 146, 444, 128, BRAND.teal, '◀', 'IT SUPPORT HUB', 'Sir Marco · OJT Desk · TV · Fuel Bar');
+  card(54, 146, 444, 128, BRAND.teal, '◀', 'IT SUPPORT HUB', 'Uncle Dags · OJT Desk · TV · Fuel Bar');
   card(526, 146, 444, 128, BRAND.orange, '▶', 'EQUIPMENT ROOM', 'ALK-SW01 Rack · Spares · ESD & Labs');
   card(54, 296, 444, 128, '#4d94ff', '▼', 'CUBICLE A · TELCO', 'Jessa (#101) · Ken (#105) · Care Floor');
   card(526, 296, 444, 128, '#9b7bff', '▼', 'CUBICLE B · BILLING', 'Paolo (#102) · Billing & Escalations');
@@ -1871,7 +1871,7 @@ export function makeCorkboardTexture() {
   ctx.fillStyle = '#1e293b';
   ctx.font = `700 15px ${FONT}`;
   const rows = [
-    ['Sir Marco', 'Senior Tech · Hub'],
+    ['Sir Uncle Dags', 'Senior Tech · Hub'],
     ['OJT Trainee', 'Day 1 · Tickets'],
     ['Jessa V.', 'Cubicle A · Telco'],
     ['Ken B.', 'Cubicle A · Telco'],
