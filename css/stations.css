@@ -459,3 +459,29 @@ body.reduce-motion .cert-card { transition: none; transform: none; }
 /* perf.js "lite UI" step: when the game is still slow at 1× resolution, drop the frosted-glass blur
    (each blurred panel is re-blurred over the 3D canvas every frame) */
 body.perf-lite * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* ---------------- BenchCam (benchCam.js): free camera hint chip in every workbench ---------------- */
+.bc-chip {
+  position: fixed; left: 50%; bottom: 100px; z-index: 32; display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px 6px 12px; border-radius: 999px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  background: rgba(9, 16, 33, 0.78); border: 1px solid rgba(160, 190, 255, 0.18); color: #c9d6f2;
+  font: 12px "Segoe UI", Arial, sans-serif; white-space: nowrap; transition: opacity 0.3s, transform 0.3s;
+}
+.bc-chip.show { opacity: 0.92; transform: translate(-50%, 0); pointer-events: auto; }
+.bc-chip b { color: #fff; font-weight: 600; }
+.bc-chip kbd { display: inline-block; min-width: 16px; padding: 0 4px; margin: 0 1px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); font: 600 10px/16px Consolas, monospace; text-align: center; color: #fff; }
+.bc-reset { border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 3px 10px; background: rgba(255, 255, 255, 0.06); color: #fff; font: 600 12px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.bc-reset:hover { background: rgba(255, 255, 255, 0.16); }
+.bc-chip.moved .bc-reset { background: #2d6bff; border-color: #2d6bff; }
+/* in a lab the chip centres over the free area right of the coaching panel */
+body.lab-mode .bc-chip { left: calc(50% + 199px); }
+@media (max-width: 1100px) { .bc-txt { display: none; } }
+body.reduce-motion .bc-chip { transition: none; }
+
+/* ---------------- PC Lab step coach (pcBuilder.js) ---------------- */
+.pc-coach { margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(25, 194, 181, 0.16), rgba(45, 107, 255, 0.12)); border: 1px solid rgba(25, 194, 181, 0.45); }
+.pc-coach-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 11px "Segoe UI", Arial, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #6ff0e3; }
+.pc-coach-bar { height: 4px; margin: 6px 0 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pc-coach-bar i { display: block; height: 100%; background: linear-gradient(90deg, #19c2b5, #2d6bff); border-radius: 4px; transition: width 0.4s; }
+.pc-coach p { margin: 0 0 8px; font-size: 14px; line-height: 1.4; color: #fff; }
+.pc-coach .lp-row { margin: 0; }

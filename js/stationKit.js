@@ -585,7 +585,9 @@ export function addStation(ctx, key, def) {
   def.group.updateMatrixWorld(true);
   def.views = {};
   for (const [k, v] of Object.entries(def.viewDefs)) {
-    def.views[k] = { label: v.label, pos: def.group.localToWorld(v.pos.clone()), target: def.group.localToWorld(v.target.clone()) };
+    const view = { label: v.label, pos: def.group.localToWorld(v.pos.clone()), target: def.group.localToWorld(v.target.clone()) };
+    if (def.panelFramed && !v.centered) recenterView(view);
+    def.views[k] = view;
   }
   const world = ctx.world;
   if (typeof world.addStation === 'function') {
@@ -597,6 +599,22 @@ export function addStation(ctx, key, def) {
   }
   if (!world.stations[key]) world.stations[key] = def;
   return world.stations[key];
+}
+
+/**
+ * The lab views were framed by hand so the subject sat right of the coaching panel: about a third of
+ * the way from the centre to the right edge on a 16:9 screen (fov 60). BenchCam now shifts the projection
+ * centre past the panel instead (any screen size), so turn those views to look straight at the subject.
+ */
+const PANEL_YAW = Math.atan((1 / 3) * Math.tan(THREE.MathUtils.degToRad(30)) * (16 / 9));
+function recenterView(view) {
+  const fwd = view.target.clone().sub(view.pos);
+  const dist = fwd.length();
+  fwd.normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+  const camUp = new THREE.Vector3().crossVectors(right, fwd);
+  fwd.applyAxisAngle(camUp, -PANEL_YAW);
+  view.target.copy(view.pos).addScaledVector(fwd, dist);
 }
 
 export function addCollider(ctx, c) {

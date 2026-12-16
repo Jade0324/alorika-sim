@@ -707,10 +707,13 @@ export class CrimpStation {
       title: 'Equipment Room — RJ45 Crimping Station',
       zone: 'equipment',
       group: g,
-      // framed so the subject sits right of the coaching panel (which covers the left third)
+      // bench/tester were framed to sit right of the coaching panel; BenchCam now shifts the projection
+      // past the panel, so addStation turns them to look straight at the subject (panelFramed)
+      panelFramed: true,
       viewDefs: {
         bench: { label: 'Bench View', pos: V(-0.33, 1.58, 1.14), target: V(-0.35, 0.96, -0.04) },
-        work: { label: 'Close-Up', pos: V(WORK.x - 0.09, 1.13, 0.2), target: V(WORK.x - 0.09, TOP, -0.045) },
+        // close and steep over the cable end, so the wires and colour order fill the free area
+        work: { label: 'Close-Up', pos: V(WORK.x, TOP + 0.17, 0.15), target: V(WORK.x, TOP + 0.006, 0.0), centered: true },
         tester: { label: 'Tester', pos: V(-0.6, 1.17, 0.36), target: V(-0.8, TOP + 0.02, -0.04) }
       },
       defaultView: 'bench'
@@ -941,7 +944,38 @@ export class CrimpStation {
   followView(step) {
     const view = { cut: 'bench', nextEnd: 'bench', test: 'tester', result: 'tester' }[step] || 'work';
     const wb = this.ctx.workbench;
-    if (this.active && wb.active && wb.station === 'crimp' && wb.view !== view) wb.setView(view);
+    if (!this.active || !wb.active || wb.station !== 'crimp') return;
+    if (wb.view !== view) wb.setView(view);
+    this.followWork(true);
+  }
+
+  /**
+   * In the close-up the camera keeps the work in the middle of the free area: the jacket edge while
+   * stripping, the wire fan while untwisting / arranging / trimming, the plug while inserting / crimping.
+   * Runs every frame (smoothed by the Workbench lerp) until the player rotates the camera themselves.
+   */
+  followWork(force = false) {
+    const wb = this.ctx.workbench;
+    const cam = this.center.benchCam;
+    const s = this.session;
+    if (!cam || !s || !this.active || !wb.active || wb.station !== 'crimp' || wb.view !== 'work' || cam.moved) return;
+    const st = this.rig.state;
+    const len = st.len || 0;
+    let z;
+    let dist;
+    if (s.step === 'strip') {
+      z = st.jz - 0.015;
+      dist = 0.2;
+    } else if (s.step === 'insert' || s.step === 'crimp') {
+      z = st.jz - len - 0.012;
+      dist = 0.26;
+    } else if (s.step === 'untwist' || s.step === 'arrange' || s.step === 'trim') {
+      z = st.jz - len / 2;
+      dist = clamp(0.15 + len * 1.4, 0.18, 0.26);
+    } else return;
+    const p = this.station.group.localToWorld(V(WORK.x, WORK.y, z));
+    if (!force && p.distanceTo(cam.base.target) < 0.003 && Math.abs(cam.base.pos.distanceTo(cam.base.target) - dist) < 0.005) return;
+    cam.focus(p, dist);
   }
 
   setStep(step) {
@@ -1898,6 +1932,7 @@ export class CrimpStation {
     for (const u of this.tester.units) u.strip.update(this.time);
     if (!this.active || !this.session) return;
     const s = this.session;
+    this.followWork();
 
     // live timer in the header
     if (s.step !== 'result') {

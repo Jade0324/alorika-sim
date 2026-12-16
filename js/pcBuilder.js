@@ -202,6 +202,7 @@ export class PcBuilder {
     this.rgbMats = [];
 
     this.build3D();
+    this.buildCoach();
     this.panel = new LabPanel({
       key: 'pcbuild',
       icon: '🖥️',
@@ -856,12 +857,14 @@ export class PcBuilder {
       sataPower1: { mat: black, r: 0.0025, head: [0.01, 0.008, 0.012],
         on: [V(-0.02, 0.15, -0.06), V(0.04, 0.165, -0.05), V(0.068, 0.162, -0.02), V(0.066, 0.159, -0.012)],
         off: [V(-0.02, 0.15, -0.06), V(0.02, 0.165, -0.06), V(0.03, 0.172, -0.07), V(0.032, 0.172, -0.075)] },
+      // the HDD's SATA ports face the glass side (the drive's front end), so you can see what you plug in:
+      // tucked between the drive and the PSU shroud they were invisible from every angle
       sataData2: { mat: red, r: 0.0022, head: [0.008, 0.01, 0.008],
-        on: [V(0.098, 0.05, -0.03), V(0.086, 0.11, 0.0), V(0.11, 0.2, 0.0), V(0.088, 0.243, -0.06), V(0.088, 0.243, -0.075)],
-        off: [V(0.098, 0.05, -0.03), V(0.086, 0.1, 0.0), V(0.1, 0.15, 0.04), V(0.13, 0.158, 0.068), V(0.14, 0.158, 0.075)] },
+        on: [V(0.118, 0.043, 0.0755), V(0.118, 0.046, 0.092), V(0.112, 0.08, 0.1), V(0.105, 0.18, 0.07), V(0.088, 0.243, -0.06), V(0.088, 0.243, -0.075)],
+        off: [V(0.118, 0.043, 0.0755), V(0.118, 0.046, 0.092), V(0.112, 0.08, 0.1), V(0.12, 0.14, 0.095), V(0.135, 0.158, 0.08), V(0.14, 0.158, 0.075)] },
       sataPower2: { mat: black, r: 0.0025, head: [0.01, 0.008, 0.012],
-        on: [V(0.08, 0.1, -0.08), V(0.09, 0.07, -0.07), V(0.098, 0.05, -0.058), V(0.099, 0.046, -0.05)],
-        off: [V(0.08, 0.1, -0.08), V(0.09, 0.15, -0.04), V(0.16, 0.168, 0.035), V(0.185, 0.16, 0.06)] }
+        on: [V(0.08, 0.1, -0.08), V(0.096, 0.155, -0.02), V(0.14, 0.13, 0.097), V(0.14, 0.065, 0.1), V(0.14, 0.046, 0.092), V(0.14, 0.044, 0.0755)],
+        off: [V(0.08, 0.1, -0.08), V(0.096, 0.155, -0.02), V(0.15, 0.17, 0.04), V(0.175, 0.168, 0.055), V(0.182, 0.163, 0.06), V(0.185, 0.16, 0.062)] }
     };
     for (const [id, def] of Object.entries(R)) this.addCable(id, C, def);
 
@@ -1679,6 +1682,7 @@ export class PcBuilder {
     const s = this.session;
     s.done = true;
     this.selectedInfo = null; // show the result card
+    this.coachQuietUntil = this.time + 5;
     s.seconds = Math.round(this.time - s.start);
     const par = phase === 'teardown' ? 240 : phase === 'fault' ? 180 : 360;
     let score = 100 - s.mistakes * 10 - (s.hints || 0) * 15 - Math.max(0, (s.seconds - par) / 6) - notes.length * 4;
@@ -1760,6 +1764,180 @@ export class PcBuilder {
       { k: 'cable:display', label: 'HDMI into the GPU + AC cord', done: this.plugged('display') && this.plugged('ac') },
       { k: 'power', label: 'Power on → POST!', done: st.os === 'desktop' }
     ];
+  }
+
+  /* ---------------- step coach: "what do I do next?" ---------------- */
+
+  buildCoach() {
+    this.coachArrow = localStorage.getItem('alorika_sim_pclab_arrow') !== '0';
+    this.coachKey = null;
+    this.coachSince = 0;
+    this.coachSaid = true;
+    this.coachQuietUntil = 0;
+    this.coachBox = new THREE.Box3();
+    // a bobbing orange arrow over whatever to click next; drawn on top so it shows through the case
+    const cv = makeCanvas(128, 160);
+    const g = cv.getContext('2d');
+    g.shadowColor = 'rgba(0,0,0,0.55)';
+    g.shadowBlur = 10;
+    g.fillStyle = '#ffb020';
+    g.strokeStyle = '#3a2000';
+    g.lineWidth = 6;
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(40, 12); g.lineTo(88, 12); g.lineTo(88, 82); g.lineTo(116, 82); g.lineTo(64, 148); g.lineTo(12, 82); g.lineTo(40, 82);
+    g.closePath();
+    g.fill();
+    g.shadowBlur = 0;
+    g.stroke();
+    const mat = new THREE.SpriteMaterial({ map: canvasTex(cv), depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+    this.coachMarker = keep(new THREE.Sprite(mat));
+    this.coachMarker.center.set(0.5, 0); // anchored at the arrow tip
+    this.coachMarker.renderOrder = 999;
+    this.coachMarker.raycast = () => {}; // never blocks a click
+    this.coachMarker.visible = false;
+    this.coachMarker.userData.noCull = true;
+    this.group.add(this.coachMarker);
+  }
+
+  /** The next step of the teardown / rebuild plan (null in a demo, a Fault Hunt, or when nothing is left). */
+  coachInfo() {
+    const s = this.session;
+    if (s && (s.demo || (s.phase === 'fault' && !s.done))) return null;
+    const mode = this.checklistMode();
+    if (mode !== 'teardown' && mode !== 'build') return null;
+    const plan = mode === 'build' ? BUILD_PLAN : TEARDOWN_PLAN;
+    const dir = mode === 'build' ? 'in' : 'out';
+    let index = -1;
+    let done = 0;
+    plan.forEach(([step], i) => {
+      if (this.stepDone(step, dir)) done++;
+      else if (index < 0) index = i;
+    });
+    if (index < 0) return null;
+    const [step, line] = plan[index];
+    return { mode, step, line, index, done, total: plan.length, key: `${mode}:${step}` };
+  }
+
+  /** What to click for a plan step (an action without the "pcbuild:" prefix), or null when the panel handles it. */
+  coachTarget(step) {
+    const [kind, rest] = step.split(':');
+    const id = rest ? rest.split('@')[0] : null;
+    if (kind === 'shutdown') return 'monitor';
+    if (kind === 'drain' || kind === 'power') return 'power';
+    if (kind === 'esd') return 'esd';
+    if (kind === 'paste') return 'paste';
+    if (kind === 'part') {
+      if (this.held === id) return { cpu: 'slot:socket', ram1: 'slot:A2', ram2: 'slot:B2', gpu: 'slot:PCIE1' }[id] || null;
+      return `part:${id}`;
+    }
+    if (kind === 'cable') return this.held === id ? null : `cable:${id}`;
+    return null;
+  }
+
+  /** World-space box of a coach target. */
+  coachBounds(target) {
+    const b = this.coachBox.makeEmpty();
+    const [kind, ...restParts] = target.split(':');
+    const id = restParts.join(':');
+    let objs = null;
+    if (kind === 'cable' && this.cables[id]) {
+      // the plug itself (its child hit proxy is 3 cm bigger and would lift the arrow off it)
+      const head = this.cables[id].head;
+      const r = Math.max(...this.cables[id].def.head) / 2;
+      return b.setFromCenterAndSize(head.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(r * 2, r * 2, r * 2));
+    }
+    if (kind === 'part' && this.parts[id]) objs = [this.parts[id].group];
+    else {
+      const entry = this.ctx.world.interactables.find((e) => e.action === `pcbuild:${target}`);
+      objs = entry ? entry.objects : [];
+    }
+    for (const o of objs) b.expandByObject(o);
+    return b.isEmpty() ? null : b;
+  }
+
+  coachHtml() {
+    const c = this.coachInfo();
+    if (!c) return '';
+    const pct = Math.round((c.done / c.total) * 100);
+    return `<div class="pc-coach">
+        <div class="pc-coach-top"><span>🎓 ${c.mode === 'build' ? 'Rebuild' : 'Teardown'} · step ${c.index + 1} of ${c.total}</span><span>${pct}%</span></div>
+        <div class="pc-coach-bar"><i style="width:${pct}%"></i></div>
+        <p>${richText(c.line)}</p>
+        <div class="lp-row"><button class="lp-btn small accent" data-act="coach:show">🎯 Show me</button><button class="lp-btn small ghost" data-act="coach:arrow">${this.coachArrow ? '🙈 Hide arrow' : '👉 Show arrow'}</button></div>
+      </div>`;
+  }
+
+  /** "Show me": the right preset view, then the camera swings onto the exact part, slot or plug. */
+  coachShow() {
+    const c = this.coachInfo();
+    const target = c && this.coachTarget(c.step);
+    if (!target) return;
+    if (this.exploded) this.toggleExploded(false, { camera: false });
+    if (this.tab !== 'work') {
+      this.tab = 'work';
+      this.render();
+    }
+    const [kind, id] = target.split(':');
+    let view;
+    if (kind === 'part' && this.parts[id] && !this.parts[id].installed) view = 'tray';
+    else if (kind === 'slot') view = id === 'PCIE1' ? 'inside' : 'board';
+    if (view) {
+      this.ctx.workbench.setView(view);
+      this.flagBlockers([target]);
+    } else this.highlight(target);
+    const box = this.coachBounds(target);
+    const cam = this.center.benchCam;
+    if (box && cam) {
+      const size = box.getSize(new THREE.Vector3()).length();
+      cam.focus(box.getCenter(new THREE.Vector3()), THREE.MathUtils.clamp(size * 2.2, 0.26, 0.75));
+    }
+    this.coachSaid = false; // say the step again
+    this.coachSince = 99;
+    this.coachQuietUntil = 0;
+  }
+
+  /** Building it back: leave the teardown result card and start coaching the rebuild. */
+  startRebuild() {
+    if (this.session && this.session.done) this.session = null;
+    this.tab = 'work';
+    this.selectedInfo = null;
+    if (this.exploded) this.toggleExploded(false, { camera: false });
+    this.ctx.workbench.setView('tray');
+    this.coachQuietUntil = 0;
+    this.render();
+    if (this.center.guide) this.center.guide.trigger('pcrebuild');
+  }
+
+  updateCoach(dt) {
+    const s = this.session;
+    const info = this.active ? this.coachInfo() : null;
+    const key = info ? info.key : null;
+    if (key !== this.coachKey) {
+      this.coachKey = key;
+      this.coachSince = 0;
+      this.coachSaid = false;
+    } else this.coachSince += dt;
+    const onWork = this.active && this.tab === 'work' && !this.exploded && !this.pasteChoosing && !(s && s.done && !this.selectedInfo);
+    // say each new step once things settle (never over a result card, a held-part hint or the greeting)
+    if (info && !this.coachSaid && onWork && !this.held && !this.busy && this.coachSince > 1.4 && this.time > this.coachQuietUntil) {
+      this.coachSaid = true;
+      this.call.say(info.line);
+      if (this.center.guide && this.center.guide.sayAloud) this.center.guide.sayAloud(info.line);
+    }
+    const target = info && this.coachArrow && onWork ? this.coachTarget(info.step) : null;
+    const box = target ? this.coachBounds(target) : null;
+    const m = this.coachMarker;
+    m.visible = !!box;
+    if (!box) return;
+    const top = box.getCenter(new THREE.Vector3());
+    top.y = box.max.y;
+    const dist = this.ctx.camera.position.distanceTo(top);
+    const bob = THREE.MathUtils.clamp(dist * 0.012, 0.003, 0.012);
+    top.y += bob + (this.center.reduceMotion ? 0 : (Math.sin(this.time * 5) * 0.5 + 0.5) * bob);
+    m.position.copy(this.group.worldToLocal(top));
+    const h = THREE.MathUtils.clamp(dist * 0.06, 0.008, 0.09); // ~6% of the view height at any distance
+    m.scale.set(h * 0.8, h, 1);
   }
 
   flagBlockers(list) {
@@ -2047,6 +2225,7 @@ export class PcBuilder {
     this.call.attach(this.panel.callSlot);
     const first = !this.greeted;
     this.greeted = true;
+    this.coachQuietUntil = this.time + 4; // let the greeting finish before the step coach talks
     this.call.start(first ? 'This is our training rig. Take it apart, put it back, and please… **no leftover screws**. 😄' : null);
     if (first) setTimeout(() => this.ctx.bus.emit('voice:play', { id: 'pc_intro', priority: 2 }), 1150);
     this.buildLabels(this.exploded);
@@ -2075,6 +2254,12 @@ export class PcBuilder {
       }
       this.tab = tab;
       this.selectedInfo = null;
+      this.render();
+    } else if (act === 'rebuild') this.startRebuild();
+    else if (act === 'coach:show') this.coachShow();
+    else if (act === 'coach:arrow') {
+      this.coachArrow = !this.coachArrow;
+      localStorage.setItem('alorika_sim_pclab_arrow', this.coachArrow ? '1' : '0');
       this.render();
     } else if (act === 'demo') this.runDemo();
     else if (act === 'stopdemo') {
@@ -2217,7 +2402,7 @@ export class PcBuilder {
       this.installed('cpu') && !this.installed('cooler') ? '<button class="lp-btn small accent" data-act="paste">🧴 Thermal paste</button>' : '',
       os !== 'desktop' ? '<button class="lp-btn small ghost" data-act="power">⏻ Press power</button>' : ''
     ].join('');
-    return `<p class="lp-lead">${building ? '🧩 <b>Build it back.</b> Click a part on the mat to install it, then plug its cables in.' : '🔧 <b>Tear it down safely.</b> Click parts and cables on the PC to remove them, in a proper order.'}</p>
+    return `${this.coachHtml()}<p class="lp-lead">${building ? '🧩 <b>Build it back.</b> Click a part on the mat to install it, then plug its cables in.' : '🔧 <b>Tear it down safely.</b> Click parts and cables on the PC to remove them, in a proper order.'}</p>
       <div class="lp-row">${quick}</div>
       <div class="lp-h" style="margin-top:12px">${building ? 'Build checklist' : 'Teardown checklist'}</div>
       <div class="pc-checks">${items}</div>
@@ -2310,7 +2495,7 @@ export class PcBuilder {
     return `<div class="lp-result"><div class="lp-grade" data-g="${s.grade}">${s.grade}</div><div><h3>${teardown ? 'Teardown complete!' : 'Build complete: it POSTs! 🎉'}</h3><p>${teardown ? 'Every part is on the mat, in its outline.' : 'AlorikaOS booted and detected your hardware.'}</p></div></div>
       <div class="lp-card"><div class="lp-kv"><span>Time</span><b>${fmtTime(s.seconds)}</b><span>Mistakes</span><b>${s.mistakes}</b><span>Score</span><b>${s.score}</b></div></div>
       ${notes ? `<p class="lp-note warn">AlorikaOS noticed:</p><ul class="pc-notes">${notes}</ul>` : ''}
-      <div class="lp-row stretch"><button class="lp-btn accent" data-act="${teardown ? 'tab:work' : 'reset'}">${teardown ? '🧩 Build it back' : '↺ Again'}</button><button class="lp-btn ghost" data-act="exit">Exit</button></div>`;
+      <div class="lp-row stretch"><button class="lp-btn accent" data-act="${teardown ? 'rebuild' : 'reset'}">${teardown ? '🧩 Build it back' : '↺ Again'}</button><button class="lp-btn ghost" data-act="exit">Exit</button></div>`;
   }
 
   /* ================================================================ */
@@ -2321,6 +2506,7 @@ export class PcBuilder {
     this.time += dt;
     const zone = this.ctx.player ? this.ctx.player.zone : 'equipment';
     this.group.visible = !this.ctx.state.started || zone === 'equipment' || zone === 'hallway' || this.active;
+    this.updateCoach(dt);
     if (!this.group.visible) return;
     const t = this.time;
     if (this.badge.visible) this.badge.position.y = 1.62 + (this.center.reduceMotion ? 0 : Math.sin(t * 2.2 + 1) * 0.03);

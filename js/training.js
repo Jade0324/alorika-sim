@@ -19,6 +19,7 @@
 import { Tweens, Sfx, injectCss, installDescriber } from './stationKit.js';
 import { VideoCall } from './videoCall.js';
 import { UncleDagsGuide } from './guide.js';
+import { BenchCam } from './benchCam.js';
 
 const STATIONS = [
   { key: 'tv', path: './tv.js', name: 'AlorikaTV' },
@@ -48,6 +49,13 @@ export class TrainingCenter {
       document.body.classList.toggle('reduce-motion', this.reduceMotion);
     });
     for (const prefix of ['tv:', 'crimp:', 'pcbuild:', 'duck:', 'fame:']) installDescriber(ctx, prefix);
+    // free camera for workbench close-ups (drag to rotate, right-drag to pan, C to reset)
+    try {
+      this.benchCam = new BenchCam(ctx);
+    } catch (err) {
+      console.error('[training] bench camera could not be created', err);
+      this.benchCam = null;
+    }
     this.ready = Promise.all(STATIONS.map((s) => this.load(s)));
     // Sir Uncle Dags' tutorials for every mechanic (if it fails, the game simply has no coach card)
     try {
@@ -134,6 +142,15 @@ export class TrainingCenter {
         console.error('[training] guide paused after an error', err);
         this.guide.close();
         this.guide = null;
+      }
+    }
+    if (this.benchCam) {
+      try {
+        this.benchCam.update(dt);
+      } catch (err) {
+        console.error('[training] bench camera paused after an error', err);
+        this.ctx.camera.clearViewOffset();
+        this.benchCam = null;
       }
     }
     this.call.update(dt);

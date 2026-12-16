@@ -98,6 +98,13 @@ const TUTORIALS = [
     ]
   },
   {
+    id: 'benchcam', group: 'The job', icon: '🎥', title: 'Free camera', blurb: 'Rotate, pan and zoom any workbench.', when: ['workbench', 'lab'],
+    steps: [
+      { say: 'Can’t see a cable or a plug? **Drag** to rotate the camera around the bench. **Right-drag** pans, **scroll** zooms.', task: 'Rotate the camera', on: 'benchcam:moved', mood: 'talk' },
+      { say: '**W A S D** or the arrow keys orbit too, **Q** / **E** move closer or back. **C** (or **⟲ Reset**) snaps back to the preset view.', spot: '.bc-chip', mood: 'wink' }
+    ]
+  },
+  {
     id: 'inventory', group: 'The job', icon: '🎒', title: 'Carrying parts', blurb: 'Inventory and the RMA bin.', when: ['free', 'workbench'],
     steps: [
       { say: 'You’re carrying something now! It shows at the bottom-left and in the phone’s **Inventory** app. Bring it where the card says.', spot: '#status-pills', mood: 'talk' },
@@ -215,6 +222,14 @@ const TUTORIALS = [
       { say: 'The **PC Parts Lab**! Click any part to learn what it does, then take the PC apart and build it back.', mood: 'happy' },
       { say: '**R** rotates the CPU into its socket and **X** toggles the **exploded view**. Power off and unplug before you touch anything!', mood: 'stern' },
       { say: 'Feeling brave? **🕵️ Fault Hunt**: I secretly break something and you find it from the symptoms.', mood: 'wink' }
+    ]
+  },
+  {
+    id: 'pcrebuild', group: 'Training Center', icon: '🧩', title: 'Rebuilding the PC', blurb: 'Every part back in, in the right order.', when: ['lab'],
+    steps: [
+      { say: 'Rebuild time! The **coach card** on the panel always shows the **next step**, and the orange **arrow** on the bench points at what to click.', spot: '.pc-coach', mood: 'happy' },
+      { say: 'Click a part on the **mat** to put it in. The CPU, RAM and GPU go into your hand first: then click the glowing **slot**.', mood: 'talk' },
+      { say: 'Order matters: **PSU → I/O shield → board → CPU → paste → cooler**, then RAM, drives and cables. Lost? **🎯 Show me** swings the camera right there.', mood: 'stern' }
     ]
   },
   {
@@ -595,6 +610,7 @@ export class UncleDagsGuide {
       if (p && /^fame:/.test(p.action || '')) this.trigger('fame');
     });
     bus.on('workbench:view', (p) => this.onEvent('workbench:view', p));
+    bus.on('benchcam:moved', (p) => this.onEvent('benchcam:moved', p));
     bus.on('ticket:resolved', () => setTimeout(() => this.trigger('resolved'), 400));
     bus.on('training:popquiz', () => setTimeout(() => this.trigger('popquiz'), 3500));
     bus.on('training:duck', () => setTimeout(() => this.trigger('ducks'), 1400));
@@ -644,7 +660,10 @@ export class UncleDagsGuide {
       if (tm.mode === 'pro') this.trigger('pro');
       if (tm.mode === 'shift') this.trigger('shift');
     }
-    if (workbench && workbench.active) this.trigger('workbench');
+    if (workbench && workbench.active) {
+      this.trigger('workbench');
+      this.trigger('benchcam');
+    }
     if (hud.isOpen('#tester-modal')) this.trigger('tester');
     if (hud.isOpen('#terminal-modal')) this.trigger('terminal');
     if (phone && phone.isOpen && phone.app === 'chat') this.trigger('chat');
@@ -762,6 +781,15 @@ export class UncleDagsGuide {
     });
     if (ok && this.ctx.voice && this.ctx.voice.duck) this.ctx.voice.duck(true);
     if (!ok) c.speechDone = true;
+  }
+
+  /** Other modules (the PC Lab step coach) can have Uncle Dags read a short line aloud. Never over his card or a clip. */
+  sayAloud(text) {
+    const voiceOn = !this.ctx.voice || this.ctx.voice.enabled;
+    if (!this.store.speak || !voiceOn || this.ctx.audio.muted || this.visible || !this.tts.available) return false;
+    if (this.ctx.voice && this.ctx.voice.current) return false;
+    const gain = this.ctx.settings && typeof this.ctx.settings.voiceGain === 'number' ? this.ctx.settings.voiceGain : 1;
+    return this.tts.speak(text, Math.min(1, gain * 0.95));
   }
 
   stopStep() {
