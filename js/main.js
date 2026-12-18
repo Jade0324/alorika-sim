@@ -20,6 +20,20 @@ import { TrainingCenter } from './training.js';
 
 const NAME_KEY = 'alorika_sim_player';
 
+/* Vercel Web Analytics (plain-HTML version of @vercel/analytics). Counts
+   visitors/page views on the deployed site only; local XAMPP / PHP dev
+   servers have no /_vercel route, so they are skipped. */
+(() => {
+  const h = location.hostname;
+  const local = !h || h === 'localhost' || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local');
+  if (local || document.querySelector('script[src*="/_vercel/insights/"]')) return;
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  const s = document.createElement('script');
+  s.defer = true;
+  s.src = '/_vercel/insights/script.js';
+  document.head.appendChild(s);
+})();
+
 class EventBus {
   constructor() {
     this.handlers = new Map();
